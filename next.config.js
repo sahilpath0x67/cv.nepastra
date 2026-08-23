@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Emit a self-contained production build at .next/standalone
+  // (required by the Docker runner stage's COPY steps)
+  output: "standalone",
   outputFileTracingRoot: __dirname,
 
   // Compress HTTP responses (gzip/brotli) — free perf win
