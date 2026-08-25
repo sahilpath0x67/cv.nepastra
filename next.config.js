@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Emit a self-contained build (.next/standalone) for Docker
+  output: 'standalone',
+
   outputFileTracingRoot: __dirname,
 
   // Compress HTTP responses (gzip/brotli) — free perf win
