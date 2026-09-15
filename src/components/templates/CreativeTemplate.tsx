@@ -108,7 +108,11 @@ export default function CreativeTemplate({ resume, dark: D }: { resume: ResumeOu
             {resume.achievements.map((a, i) => (
               <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                 <span style={{ fontSize: 14, color: '#0284c7', flexShrink: 0, marginTop: 1 }}>★</span>
-                <span style={{ fontSize: 13, color: textMuted, lineHeight: 1.5 }}>{a}</span>
+                <div style={{ fontSize: 13, color: textMuted, lineHeight: 1.5 }}>
+                  <strong style={{ color: textC }}>{a.title}</strong>
+                  {(a.organization || a.date) && <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>}
+                  {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+                </div>
               </div>
             ))}
           </div>

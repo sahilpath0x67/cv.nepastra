@@ -104,7 +104,13 @@ export default function ExecutiveTemplate({ resume, dark: D }: { resume: ResumeO
         {resume.achievements?.length > 0 && (
           <ExecSection title="Awards & Certifications" border={borderCol}>
             <ul style={{ paddingLeft: '1.3em', margin: 0 }}>
-              {resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 13, marginBottom: 4, color: textMuted, lineHeight: 1.5 }}>{a}</li>)}
+              {resume.achievements.map((a, i) => (
+                <li key={i} style={{ fontSize: 13, marginBottom: 6, color: textMuted, lineHeight: 1.5 }}>
+                  <strong style={{ color: textC }}>{a.title}</strong>
+                  {(a.organization || a.date) && <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>}
+                  {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+                </li>
+              ))}
             </ul>
           </ExecSection>
         )}

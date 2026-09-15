@@ -80,7 +80,13 @@ export default function ClassicTemplate({ resume, dark: D }: { resume: ResumeOut
 
       {resume.achievements?.length > 0 && (
         <Section title="Achievements & Certifications" border={borderCol}>
-          <ul style={{ paddingLeft: '1.25em', margin: 0 }}>{resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 13, marginBottom: 3, color: textC, lineHeight: 1.55 }}>{a}</li>)}</ul>
+          <ul style={{ paddingLeft: '1.25em', margin: 0 }}>{resume.achievements.map((a, i) => (
+            <li key={i} style={{ fontSize: 13, marginBottom: 5, color: textC, lineHeight: 1.55 }}>
+              <strong>{a.title}</strong>
+              {(a.organization || a.date) && <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>}
+              {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+            </li>
+          ))}</ul>
         </Section>
       )}
     </div>

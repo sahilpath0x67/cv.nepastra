@@ -1,8 +1,8 @@
 import type { ResumeOutput } from '../../lib/types';
 
 export default function MinimalTemplate({ resume, dark: D }: { resume: ResumeOutput; dark: boolean }) {
-  const bg        = D ? '#1f2937' : '#ffffff';
-  const textC     = D ? '#f3f4f6' : '#111827';
+  const bg = D ? '#1f2937' : '#ffffff';
+  const textC = D ? '#f3f4f6' : '#111827';
   const textMuted = D ? '#9ca3af' : '#6b7280';
   const borderCol = D ? '#374151' : '#e5e7eb';
 
@@ -18,10 +18,12 @@ export default function MinimalTemplate({ resume, dark: D }: { resume: ResumeOut
         <h1 style={{ fontSize: 32, fontWeight: 300, letterSpacing: 0, textTransform: 'uppercase', color: textC, margin: '0 0 6px' }}>{resume.name}</h1>
         {resume.title && <p style={{ fontSize: 13, fontWeight: 500, color: textMuted, letterSpacing: 0, textTransform: 'uppercase', margin: '0 0 12px' }}>{resume.title}</p>}
         <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '4px 16px', fontSize: 12, color: textMuted }}>
-          {resume.email    && <span>{resume.email}</span>}
-          {resume.phone    && <span>{resume.phone}</span>}
+          {resume.email && <span>{resume.email}</span>}
+          {resume.phone && <span>{resume.phone}</span>}
           {resume.location && <span>{resume.location}</span>}
           {resume.linkedin && <span>{resume.linkedin}</span>}
+          {resume.portfolio && <span>{resume.portfolio}</span>}
+          {resume.github && <span>{resume.github}</span>}
         </div>
         <div style={{ width: '100%', height: 1, background: borderCol, marginTop: 16 }} />
       </div>
@@ -63,13 +65,15 @@ export default function MinimalTemplate({ resume, dark: D }: { resume: ResumeOut
 
       {resume.skills?.length > 0 && (
         <MinSection title="Skills" border={borderCol}>
-          <p style={{ fontSize: 13, color: textMuted, margin: 0, lineHeight: 1.7 }}>{resume.skills.join('  ·  ')}</p>
+          <p style={{ fontSize: 13, color: textMuted, margin: 0, lineHeight: 1.7 }}>{resume.skills.join(' · ')}</p>
         </MinSection>
       )}
 
       {resume.languages?.length > 0 && (
         <MinSection title="Languages" border={borderCol}>
-          <p style={{ fontSize: 13, color: textMuted, margin: 0, lineHeight: 1.7 }}>{resume.languages.join(', ')}</p>
+          <p style={{ fontSize: 13, color: textMuted, margin: 0, lineHeight: 1.7 }}>
+            {resume.languages.map(lang => typeof lang === 'string' ? lang : `${lang.name}${lang.level ? ` (${lang.level})` : ''}`).join(', ')}
+          </p>
         </MinSection>
       )}
 
@@ -81,7 +85,19 @@ export default function MinimalTemplate({ resume, dark: D }: { resume: ResumeOut
 
       {resume.achievements?.length > 0 && (
         <MinSection title="Achievements" border={borderCol}>
-          <ul style={{ paddingLeft: '1.2em', margin: 0 }}>{resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 13, marginBottom: 3, color: textMuted, lineHeight: 1.55 }}>{a}</li>)}</ul>
+          <ul style={{ paddingLeft: '1.2em', margin: 0 }}>
+            {resume.achievements.map((a, i) => (
+              <li key={i} style={{ fontSize: 13, marginBottom: 6, color: textMuted, lineHeight: 1.55 }}>
+                <strong style={{ color: textC }}>{a.title}</strong>
+                {(a.organization || a.date) && (
+                  <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>
+                )}
+                {a.description && (
+                  <div style={{ marginTop: 2 }}>{a.description}</div>
+                )}
+              </li>
+            ))}
+          </ul>
         </MinSection>
       )}
     </div>

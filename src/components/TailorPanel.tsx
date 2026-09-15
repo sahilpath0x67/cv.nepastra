@@ -57,7 +57,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
       <div style={card}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: '#7c3aed', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15, flexShrink: 0 }}>🎯</div>
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: '#1D4ED8', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 15, flexShrink: 0 }}>🎯</div>
           <div style={{ flex: 1 }}>
             <p style={{ margin: 0, fontSize: 13, fontWeight: 600, color: text }}>Tailor to Job Description</p>
             <p style={{ margin: 0, fontSize: 11, color: textMuted }}>AI rewrites your resume to match a specific job</p>
@@ -77,7 +77,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
             'Keeps all your facts accurate — nothing is invented',
           ].map(item => (
             <div key={item} style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 6 }}>
-              <span style={{ color: '#7c3aed', fontSize: 11, marginTop: 1, flexShrink: 0 }}>✦</span>
+              <span style={{ color: '#1D4ED8', fontSize: 11, marginTop: 1, flexShrink: 0 }}>✦</span>
               <span style={{ fontSize: 12, color: textMuted }}>{item}</span>
             </div>
           ))}
@@ -86,7 +86,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
         {/* Job description input */}
         <div style={{ marginBottom: 16 }}>
           <label style={{ display: 'block', fontSize: 12, fontWeight: 500, color: textMuted, marginBottom: 6 }}>
-            Job description <span style={{ color: '#7c3aed' }}>*</span>
+            Job description <span style={{ color: '#1D4ED8' }}>*</span>
           </label>
           <textarea style={{ ...inp, minHeight: 140 }} rows={6} placeholder="Paste the full job description here — the more detail, the better the tailoring…" value={jobDesc} onChange={e => setJobDesc(e.target.value)} />
           <p style={{ fontSize: 11, color: D ? '#6b7280' : '#9ca3af', margin: '5px 0 0' }}>
@@ -103,7 +103,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
             <p style={{ margin: '0 0 8px', fontSize: 11, fontWeight: 600, color: textMuted, textTransform: 'uppercase', letterSpacing: 0 }}>Missing keywords</p>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               {keywords.map(keyword => (
-                <span key={keyword} style={{ fontSize: 11, padding: '3px 9px', borderRadius: 99, background: D ? '#312e81' : '#ede9fe', color: D ? '#c4b5fd' : '#6d28d9', fontWeight: 500 }}>
+                <span key={keyword} style={{ fontSize: 11, padding: '3px 9px', borderRadius: 99, background: D ? '#172554' : '#DBEAFE', color: D ? '#93c5fd' : '#1E3A8A', fontWeight: 500 }}>
                   {keyword}
                 </span>
               ))}
@@ -116,7 +116,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
         {success && <div style={{ background: 'rgba(29,78,216,0.1)', border: '1px solid rgba(29,78,216,0.2)', color: '#1D4ED8', borderRadius: 10, padding: '10px 14px', fontSize: 12, marginBottom: 12 }}>✓ {success}</div>}
 
         {/* Button */}
-        <button onClick={tailor} disabled={loading || !resume || !jobDesc.trim()} style={{ width: '100%', padding: '11px 0', borderRadius: 12, border: 'none', background: loading ? '#6d28d9' : '#7c3aed', color: '#fff', fontSize: 13, fontWeight: 500, cursor: loading || !resume || !jobDesc.trim() ? 'not-allowed' : 'pointer', opacity: !resume || !jobDesc.trim() ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', transition: 'background 0.15s' }}>
+        <button onClick={tailor} disabled={loading || !resume || !jobDesc.trim()} style={{ width: '100%', padding: '11px 0', borderRadius: 12, border: 'none', background: loading ? '#1E3A8A' : '#1D4ED8', color: '#fff', fontSize: 13, fontWeight: 500, cursor: loading || !resume || !jobDesc.trim() ? 'not-allowed' : 'pointer', opacity: !resume || !jobDesc.trim() ? 0.5 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, fontFamily: 'inherit', transition: 'background 0.15s' }}>
           {loading ? <><Spin /> Tailoring your resume…</> : '🎯 Tailor resume to this job'}
         </button>
       </div>
@@ -124,7 +124,7 @@ export default function TailorPanel({ resume, dark: D, onTailored }: Props) {
       {/* Empty state */}
       {!resume && (
         <div style={{ background: bg, border: `1px solid ${borderCol}`, borderRadius: 16, padding: '40px 32px', textAlign: 'center' }}>
-          <div style={{ width: 56, height: 56, borderRadius: 14, background: 'rgba(124,58,237,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 24 }}>🎯</div>
+          <div style={{ width: 56, height: 56, borderRadius: 14, background: 'rgba(29,78,216,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 24 }}>🎯</div>
           <p style={{ margin: '0 0 6px', fontSize: 14, fontWeight: 500, color: text }}>Fill in your resume first</p>
           <p style={{ margin: 0, fontSize: 13, color: textMuted, lineHeight: 1.6 }}>Add your details on the left, then come back here to tailor it to any job.</p>
         </div>

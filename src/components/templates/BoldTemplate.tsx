@@ -117,7 +117,13 @@ export default function BoldTemplate({ resume, dark: D }: { resume: ResumeOutput
           <div style={{ marginTop: 20 }}>
             <BoldSection title="Achievements" accent="#e11d48" border={borderCol} />
             <ul style={{ paddingLeft: '1.2em', margin: '10px 0 0' }}>
-              {resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 13, marginBottom: 4, color: textMuted, lineHeight: 1.5 }}>{a}</li>)}
+              {resume.achievements.map((a, i) => (
+                <li key={i} style={{ fontSize: 13, marginBottom: 6, color: textMuted, lineHeight: 1.5 }}>
+                  <strong style={{ color: textC }}>{a.title}</strong>
+                  {(a.organization || a.date) && <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>}
+                  {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+                </li>
+              ))}
             </ul>
           </div>
         )}

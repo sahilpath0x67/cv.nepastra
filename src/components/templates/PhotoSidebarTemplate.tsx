@@ -1,14 +1,18 @@
 import type { ResumeOutput } from '../../lib/types';
+
 import { getResumeDensity, scaleGap, scalePx, type ResumeDensity } from '../../lib/resumeLayout';
 
 export default function PhotoSidebarTemplate({ resume, dark: D }: { resume: ResumeOutput; dark: boolean }) {
+
   const sidebar = '#202a35';
   const accent = '#68b8c8';
   const bodyText = '#111827';
   const muted = '#4b5563';
+
   const photoInitial = resume.name?.trim().charAt(0).toUpperCase() || '?';
   const density = getResumeDensity(resume);
   const roomy = density.level === 'roomy' || density.level === 'relaxed';
+
   const px = (value: number, min?: number, max?: number) => scalePx(value, density, min, max);
   const gap = (value: number, min?: number, max?: number) => scaleGap(value, density, min, max);
 
@@ -58,6 +62,8 @@ export default function PhotoSidebarTemplate({ resume, dark: D }: { resume: Resu
           {resume.email && <SidebarLine>{resume.email}</SidebarLine>}
           {resume.location && <SidebarLine>{resume.location}</SidebarLine>}
           {resume.linkedin && <SidebarLine>{resume.linkedin}</SidebarLine>}
+          {resume.portfolio && <SidebarLine>{resume.portfolio}</SidebarLine>}
+          {resume.github && <SidebarLine>{resume.github}</SidebarLine>}
         </SidebarSection>
 
         {resume.skills?.length > 0 && (
@@ -68,7 +74,14 @@ export default function PhotoSidebarTemplate({ resume, dark: D }: { resume: Resu
 
         {resume.languages?.length > 0 && (
           <SidebarSection title="Languages" density={density}>
-            <SidebarList items={resume.languages} density={density} />
+            <SidebarList
+              items={resume.languages.map((lang) =>
+                typeof lang === 'string'
+                  ? lang
+                  : `${lang.name}${lang.level ? ` (${lang.level})` : ''}`
+              )}
+              density={density}
+            />
           </SidebarSection>
         )}
 
@@ -102,6 +115,7 @@ export default function PhotoSidebarTemplate({ resume, dark: D }: { resume: Resu
                   </div>
                   {exp.period && <span style={{ flexShrink: 0, fontSize: px(10.2, 9.8, 12), color: bodyText }}>{exp.period}</span>}
                 </div>
+
                 {exp.bullets?.length > 0 && (
                   <ul style={{ margin: 0, paddingLeft: 15 }}>
                     {exp.bullets.map((bullet, j) => (
@@ -132,7 +146,15 @@ export default function PhotoSidebarTemplate({ resume, dark: D }: { resume: Resu
           <MainSection title="Achievements" density={density}>
             <ul style={{ margin: 0, paddingLeft: 15 }}>
               {resume.achievements.map((achievement, i) => (
-                <li key={i} style={{ marginBottom: gap(4, 3, 7), color: bodyText, fontSize: px(11.3, 10.8, 13.6), lineHeight: roomy ? 1.6 : 1.45 }}>{achievement}</li>
+                <li key={i} style={{ marginBottom: gap(4, 3, 7), color: bodyText, fontSize: px(11.3, 10.8, 13.6), lineHeight: roomy ? 1.6 : 1.45 }}>
+                  <strong>{achievement.title}</strong>
+                  {(achievement.organization || achievement.date) && (
+                    <span> — {[achievement.organization, achievement.date].filter(Boolean).join(' · ')}</span>
+                  )}
+                  {achievement.description && (
+                    <div style={{ marginTop: 2 }}>{achievement.description}</div>
+                  )}
+                </li>
               ))}
             </ul>
           </MainSection>

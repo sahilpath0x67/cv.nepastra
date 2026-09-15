@@ -1,9 +1,9 @@
 import type { ResumeOutput } from '../../lib/types';
 
 export default function ModernTemplate({ resume, dark: D }: { resume: ResumeOutput; dark: boolean }) {
-  const bg        = D ? '#1f2937' : '#ffffff';
-  const sidebar   = D ? '#111827' : '#1E3A8A';
-  const textC     = D ? '#f3f4f6' : '#111827';
+  const bg = D ? '#1f2937' : '#ffffff';
+  const sidebar = D ? '#111827' : '#1E3A8A';
+  const textC = D ? '#f3f4f6' : '#111827';
   const textMuted = D ? '#9ca3af' : '#6b7280';
 
   return (
@@ -25,10 +25,12 @@ export default function ModernTemplate({ resume, dark: D }: { resume: ResumeOutp
         {/* Contact */}
         <div style={{ marginBottom: 20 }}>
           <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0, color: 'rgba(255,255,255,0.55)', margin: '0 0 8px' }}>Contact</p>
-          {resume.email    && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px', wordBreak: 'break-all' }}>{resume.email}</p>}
-          {resume.phone    && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px' }}>{resume.phone}</p>}
+          {resume.email && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px', wordBreak: 'break-all' }}>{resume.email}</p>}
+          {resume.phone && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px' }}>{resume.phone}</p>}
           {resume.location && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px' }}>{resume.location}</p>}
           {resume.linkedin && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px', wordBreak: 'break-all' }}>{resume.linkedin}</p>}
+          {resume.portfolio && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px', wordBreak: 'break-all' }}>{resume.portfolio}</p>}
+          {resume.github && <p style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)', margin: '0 0 5px', wordBreak: 'break-all' }}>{resume.github}</p>}
         </div>
 
         {/* Skills */}
@@ -43,12 +45,15 @@ export default function ModernTemplate({ resume, dark: D }: { resume: ResumeOutp
           </div>
         )}
 
+        {/* Languages */}
         {resume.languages?.length > 0 && (
           <div style={{ marginTop: 20 }}>
             <p style={{ fontSize: 10.5, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0, color: 'rgba(255,255,255,0.55)', margin: '0 0 8px' }}>Languages</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-              {resume.languages.map((s, i) => (
-                <span key={i} style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)' }}>{s}</span>
+              {resume.languages.map((lang, i) => (
+                <span key={i} style={{ fontSize: 10.8, color: 'rgba(255,255,255,0.85)' }}>
+                  {typeof lang === 'string' ? lang : `${lang.name}${lang.level ? ` (${lang.level})` : ''}`}
+                </span>
               ))}
             </div>
           </div>
@@ -105,7 +110,17 @@ export default function ModernTemplate({ resume, dark: D }: { resume: ResumeOutp
         {resume.achievements?.length > 0 && (
           <div>
             <SidebarSectionTitle>Achievements</SidebarSectionTitle>
-            <ul style={{ paddingLeft: '1.2em', margin: 0 }}>{resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 12.2, marginBottom: 3, color: textMuted, lineHeight: 1.5 }}>{a}</li>)}</ul>
+            <ul style={{ paddingLeft: '1.2em', margin: 0 }}>
+              {resume.achievements.map((a, i) => (
+                <li key={i} style={{ fontSize: 12.2, marginBottom: 6, color: textMuted, lineHeight: 1.5 }}>
+                  <strong style={{ color: textC }}>{a.title}</strong>
+                  {(a.organization || a.date) && (
+                    <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>
+                  )}
+                  {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

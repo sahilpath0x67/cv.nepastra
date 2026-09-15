@@ -14,14 +14,18 @@ export interface ResumeProjectBackup {
    Uses html2pdf.js to convert the live resume
    preview DOM element into a downloadable PDF.
 ───────────────────────────────────────────── */
+
 export async function downloadPDF(elementId: string, filename = 'resume.pdf') {
   const el = document.getElementById(elementId);
+
   if (!el) {
     alert('Resume preview not found. Make sure you have generated a resume first.');
     return;
   }
+
   const previousMinHeight = el.style.minHeight;
   const previousBorderRadius = el.style.borderRadius;
+
   el.style.minHeight = '297mm';
   el.style.borderRadius = '0';
 
@@ -29,11 +33,20 @@ export async function downloadPDF(elementId: string, filename = 'resume.pdf') {
   const html2pdf = (await import('html2pdf.js')).default;
 
   const opt = {
-    margin:      [0, 0, 0, 0] as [number, number, number, number],
+    margin: [0, 0, 0, 0] as [number, number, number, number],
     filename,
-    image:       { type: 'jpeg' as const, quality: 0.98 },
-    html2canvas: { scale: 2, useCORS: true, letterRendering: true, logging: false },
-    jsPDF:       { unit: 'mm' as const, format: 'a4' as const, orientation: 'portrait' as const },
+    image: { type: 'jpeg' as const, quality: 0.98 },
+    html2canvas: {
+      scale: 2,
+      useCORS: true,
+      letterRendering: true,
+      logging: false,
+    },
+    jsPDF: {
+      unit: 'mm' as const,
+      format: 'a4' as const,
+      orientation: 'portrait' as const,
+    },
   };
 
   try {
@@ -50,13 +63,16 @@ export async function downloadPDF(elementId: string, filename = 'resume.pdf') {
    with all styles inlined — no external deps.
    Opens in any browser, prints cleanly.
 ───────────────────────────────────────────── */
+
 export function downloadHTML(resume: ResumeOutput) {
   const html = buildHTMLString(resume);
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-  const url  = URL.createObjectURL(blob);
-  const a    = document.createElement('a');
-  a.href     = url;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+
+  a.href = url;
   a.download = `${resume.name.replace(/\s+/g, '_') || 'resume'}_resume.html`;
+
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -64,15 +80,22 @@ export function downloadHTML(resume: ResumeOutput) {
 }
 
 export function downloadProjectBackup(project: ResumeProjectBackup) {
-  const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json;charset=utf-8' });
+  const blob = new Blob(
+    [JSON.stringify(project, null, 2)],
+    { type: 'application/json;charset=utf-8' }
+  );
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = (project.resume?.name || project.form.name || 'resume')
-    .replace(/[^\w\s-]/g, '')
-    .trim()
-    .replace(/\s+/g, '_') || 'resume';
+
+  const safeName =
+    (project.resume?.name || project.form.name || 'resume')
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '_') || 'resume';
+
   a.href = url;
   a.download = `${safeName}_NepAstra_backup.json`;
+
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -98,39 +121,73 @@ export async function readProjectBackup(file: File): Promise<ResumeProjectBackup
 }
 
 function buildHTMLString(r: ResumeOutput): string {
-  const exp = (r.experience || []).map(e => `
+  const exp = (r.experience || [])
+    .map(
+      (e) => `
     <div class="block">
       <div class="row-between">
         <strong>${esc(e.company)}</strong>
         <span class="muted">${esc(e.period)}</span>
       </div>
       <div class="role">${esc(e.role)}</div>
-      <ul>${(e.bullets || []).map(b => `<li>${esc(b)}</li>`).join('')}</ul>
-    </div>`).join('');
+      <ul>${(e.bullets || []).map((b) => `<li>${esc(b)}</li>`).join('')}</ul>
+    </div>`
+    )
+    .join('');
 
-  const edu = (r.education || []).map(e => `
+  const edu = (r.education || [])
+    .map(
+      (e) => `
     <div class="block">
       <div class="row-between">
         <strong>${esc(e.institution)}</strong>
         <span class="muted">${esc(e.period)}</span>
       </div>
       <div class="role">${esc(e.degree)}</div>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
 
-  const skills = (r.skills || []).map(s =>
-    `<span class="tag">${esc(s)}</span>`).join('');
+  const skills = (r.skills || [])
+    .map((s) => `<span class="tag">${esc(s)}</span>`)
+    .join('');
 
-  const languages = (r.languages || []).map(s =>
-    `<span class="tag neutral">${esc(s)}</span>`).join('');
+  const languages = (r.languages || [])
+    .map((language) => {
+      const text =
+        typeof language === 'string'
+          ? language
+          : `${language.name}${language.level ? ` (${language.level})` : ''}`;
 
-  const hobbies = (r.hobbies || []).map(s =>
-    `<span class="tag neutral">${esc(s)}</span>`).join('');
+      return `<span class="tag neutral">${esc(text)}</span>`;
+    })
+    .join('');
 
-  const ach = (r.achievements || []).length > 0 ? `
+  const hobbies = (r.hobbies || [])
+    .map((s) => `<span class="tag neutral">${esc(s)}</span>`)
+    .join('');
+
+  const achievements = (r.achievements || [])
+    .map((a) => {
+      const title = esc(a.title);
+      const details = [a.organization, a.date].filter(Boolean).map(esc).join(' · ');
+
+      return `
+        <li>
+          <strong>${title}</strong>
+          ${details ? ` — ${details}` : ''}
+          ${a.description ? `<div>${esc(a.description)}</div>` : ''}
+        </li>`;
+    })
+    .join('');
+
+  const ach = achievements
+    ? `
     <div class="section">
       <h2>Achievements &amp; Certifications</h2>
-      <ul>${r.achievements.map(a => `<li>${esc(a)}</li>`).join('')}</ul>
-    </div>` : '';
+      <ul>${achievements}</ul>
+    </div>`
+    : '';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -141,6 +198,7 @@ function buildHTMLString(r: ResumeOutput): string {
 <style>
   /* ── You can edit this CSS to change the look of your resume ── */
   * { box-sizing: border-box; margin: 0; padding: 0; }
+
   body {
     font-family: Georgia, 'Times New Roman', serif;
     font-size: 13px;
@@ -148,6 +206,7 @@ function buildHTMLString(r: ResumeOutput): string {
     color: #1a1a1a;
     background: #fff;
   }
+
   .page {
     width: 210mm;
     min-height: 297mm;
@@ -156,8 +215,10 @@ function buildHTMLString(r: ResumeOutput): string {
     padding: 18mm 19mm;
     box-sizing: border-box;
   }
+
   .header-row { display: flex; align-items: flex-start; gap: 18px; }
   .identity { flex: 1; min-width: 0; }
+
   .photo {
     width: 84px;
     height: 84px;
@@ -166,6 +227,7 @@ function buildHTMLString(r: ResumeOutput): string {
     border: 2px solid #1D4ED8;
     flex-shrink: 0;
   }
+
   /* Header */
   h1 {
     font-family: 'Helvetica Neue', Arial, sans-serif;
@@ -174,6 +236,7 @@ function buildHTMLString(r: ResumeOutput): string {
     color: #111;
     margin-bottom: 2px;
   }
+
   .title-line {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 13px;
@@ -181,6 +244,7 @@ function buildHTMLString(r: ResumeOutput): string {
     color: #1D4ED8;
     margin-bottom: 8px;
   }
+
   .contacts {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 11px;
@@ -190,15 +254,19 @@ function buildHTMLString(r: ResumeOutput): string {
     gap: 16px;
     margin-bottom: 14px;
   }
+
   .contacts a { color: #1D4ED8; text-decoration: none; }
+
   .divider {
     height: 2px;
     background: #1D4ED8;
     border-radius: 1px;
     margin-bottom: 22px;
   }
+
   /* Sections */
   .section { margin-bottom: 20px; }
+
   h2 {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 10px;
@@ -210,24 +278,30 @@ function buildHTMLString(r: ResumeOutput): string {
     padding-bottom: 4px;
     border-bottom: 0.5px solid #e5e7eb;
   }
+
   .summary { font-size: 12px; line-height: 1.8; }
+
   /* Experience / Education blocks */
   .block { margin-bottom: 13px; }
+
   .row-between {
     display: flex;
     justify-content: space-between;
     align-items: baseline;
     flex-wrap: wrap;
   }
+
   .row-between strong {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 13px;
   }
+
   .muted {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 11px;
     color: #9ca3af;
   }
+
   .role {
     font-family: 'Helvetica Neue', Arial, sans-serif;
     font-size: 12px;
@@ -235,10 +309,13 @@ function buildHTMLString(r: ResumeOutput): string {
     font-style: italic;
     margin: 2px 0 4px;
   }
+
   ul { padding-left: 18px; }
   li { font-size: 12px; margin-bottom: 2px; }
+
   /* Skills */
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+
   .tag {
     background: #DBEAFE;
     color: #1E3A8A;
@@ -248,34 +325,44 @@ function buildHTMLString(r: ResumeOutput): string {
     font-weight: 500;
     padding: 3px 10px;
   }
+
   .tag.neutral {
     background: #f3f4f6;
     color: #374151;
   }
+
   /* Print */
   @page { size: A4; margin: 0; }
+
   @media print {
-    html, body { width: 210mm; min-height: 297mm; background: white; }
+    html, body {
+      width: 210mm;
+      min-height: 297mm;
+      background: white;
+    }
+
     .page { margin: 0; }
   }
 </style>
 </head>
 <body>
 <div class="page">
-
   <div class="header-row">
     ${r.photo ? `<img class="photo" src="${esc(r.photo)}" alt="">` : ''}
     <div class="identity">
       <h1>${esc(r.name)}</h1>
       ${r.title ? `<div class="title-line">${esc(r.title)}</div>` : ''}
       <div class="contacts">
-        ${r.email    ? `<span>${esc(r.email)}</span>` : ''}
-        ${r.phone    ? `<span>${esc(r.phone)}</span>` : ''}
+        ${r.email ? `<span>${esc(r.email)}</span>` : ''}
+        ${r.phone ? `<span>${esc(r.phone)}</span>` : ''}
         ${r.location ? `<span>${esc(r.location)}</span>` : ''}
         ${r.linkedin ? `<a href="${esc(r.linkedin)}">${esc(r.linkedin)}</a>` : ''}
+        ${r.portfolio ? `<a href="${esc(r.portfolio)}">${esc(r.portfolio)}</a>` : ''}
+        ${r.github ? `<a href="${esc(r.github)}">${esc(r.github)}</a>` : ''}
       </div>
     </div>
   </div>
+
   <div class="divider"></div>
 
   ${r.summary ? `
@@ -315,7 +402,6 @@ function buildHTMLString(r: ResumeOutput): string {
   </div>` : ''}
 
   ${ach}
-
 </div>
 </body>
 </html>`;
@@ -324,30 +410,48 @@ function buildHTMLString(r: ResumeOutput): string {
 /* ─────────────────────────────────────────────
    PLAIN TEXT EXPORT (for Word / Google Docs)
 ───────────────────────────────────────────── */
+
 export function copyAsText(r: ResumeOutput): string {
+  const languages = (r.languages || [])
+    .map((language) =>
+      typeof language === 'string'
+        ? language
+        : `${language.name}${language.level ? ` (${language.level})` : ''}`
+    )
+    .join(', ');
+
+  const achievements = (r.achievements || []).map((a) => {
+    const details = [a.organization, a.date].filter(Boolean).join(' · ');
+    return `• ${a.title}${details ? ` — ${details}` : ''}${a.description ? ` — ${a.description}` : ''}`;
+  });
+
   return [
     r.name,
     r.title,
-    [r.email, r.phone, r.location, r.linkedin].filter(Boolean).join(' | '),
+    [r.email, r.phone, r.location, r.linkedin, r.portfolio, r.github]
+      .filter(Boolean)
+      .join(' | '),
     '',
     'PROFESSIONAL SUMMARY',
     r.summary || '',
     '',
     'EXPERIENCE',
-    ...(r.experience || []).flatMap(e => [
+    ...(r.experience || []).flatMap((e) => [
       `${e.company} — ${e.role} | ${e.period}`,
-      ...(e.bullets || []).map(b => '• ' + b),
+      ...(e.bullets || []).map((b) => '• ' + b),
       '',
     ]),
     'EDUCATION',
-    ...(r.education || []).map(e => `${e.institution} — ${e.degree} | ${e.period}`),
+    ...(r.education || []).map(
+      (e) => `${e.institution} — ${e.degree} | ${e.period}`
+    ),
     '',
     'SKILLS',
     (r.skills || []).join(', '),
-    ...(r.languages?.length ? ['', 'LANGUAGES', r.languages.join(', ')] : []),
+    ...(r.languages?.length ? ['', 'LANGUAGES', languages] : []),
     ...(r.hobbies?.length ? ['', 'HOBBIES', r.hobbies.join(', ')] : []),
-    ...(r.achievements?.length
-      ? ['', 'ACHIEVEMENTS & CERTIFICATIONS', ...r.achievements.map(a => '• ' + a)]
+    ...(achievements.length
+      ? ['', 'ACHIEVEMENTS & CERTIFICATIONS', ...achievements]
       : []),
   ].join('\n');
 }

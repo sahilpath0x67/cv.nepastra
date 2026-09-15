@@ -102,7 +102,13 @@ export default function CompactTemplate({ resume, dark: D }: { resume: ResumeOut
           {resume.achievements?.length > 0 && (
             <CSection title="Achievements" border={borderCol} accent="#059669">
               <ul style={{ paddingLeft: '1.2em', margin: 0 }}>
-                {resume.achievements.map((a, i) => <li key={i} style={{ fontSize: 11.5, marginBottom: 3, color: textMuted, lineHeight: 1.5 }}>{a}</li>)}
+                {resume.achievements.map((a, i) => (
+                  <li key={i} style={{ fontSize: 11.5, marginBottom: 5, color: textMuted, lineHeight: 1.5 }}>
+                    <strong style={{ color: textC }}>{a.title}</strong>
+                    {(a.organization || a.date) && <span> — {[a.organization, a.date].filter(Boolean).join(' · ')}</span>}
+                    {a.description && <div style={{ marginTop: 2 }}>{a.description}</div>}
+                  </li>
+                ))}
               </ul>
             </CSection>
           )}
@@ -120,3 +126,4 @@ function CSection({ title, children, border, accent }: { title: string; children
     </div>
   );
 }
+             

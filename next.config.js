@@ -1,8 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Emit a self-contained build (.next/standalone) for Docker
   output: 'standalone',
-
   outputFileTracingRoot: __dirname,
 
   // Compress HTTP responses (gzip/brotli) — free perf win
@@ -24,11 +22,11 @@ const nextConfig = {
         source: '/(.*)',
         headers: [
           // Prevent clickjacking
-          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'X-Frame-Options',        value: 'DENY' },
           // Prevent MIME sniffing
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'X-Content-Type-Options',  value: 'nosniff' },
           // Only send referrer on same origin
-          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Referrer-Policy',         value: 'strict-origin-when-cross-origin' },
           // Control browser features
           {
             key: 'Permissions-Policy',

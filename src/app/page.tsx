@@ -7,7 +7,17 @@ import { auth } from '../lib/firebase';
 import { useAuth } from '../lib/useAuth';
 import { saveCV, deleteCV } from '../lib/userStore';
 import type { SavedCV } from '../lib/userStore';
-import type { FormData, ResumeOutput, Experience, Education } from '../lib/types';
+import type {
+  FormData,
+  ResumeOutput,
+  Experience,
+  Education,
+  Language,
+  Project,
+  Certification,
+  Achievement,
+  VolunteerExperience,
+} from '../lib/types';
 import { downloadPDF, downloadHTML, copyAsText, downloadProjectBackup, readProjectBackup } from '../lib/exportUtils';
 import { downloadDOCX } from '../lib/exportDocx';
 import { getAIErrorMessage } from '../lib/aiErrors';
@@ -105,28 +115,103 @@ function cleanBulletForPreview(value: string, exp?: Partial<Experience>): string
 
 function formToResume(form: FormData): ResumeOutput {
   return {
-    name: form.name, title: form.title, email: form.email,
-    phone: form.phone, location: form.location, linkedin: form.linkedin,
+    name: form.name,
+    title: form.title,
+    email: form.email,
+    phone: form.phone,
+    location: form.location,
+
+    linkedin: form.linkedin,
+    portfolio: form.portfolio,
+    github: form.github,
+
     photo: form.photo,
     summary: form.summary,
-    experience: form.experience.filter(e => e.company || e.role).map(e => ({
-      company: e.company, role: e.role,
-      period: `${e.start}${e.end ? ` – ${e.end}` : ''}`,
-      bullets: e.desc ? e.desc.split('\n').map(b => cleanBulletForPreview(b, e)).filter(Boolean) : [],
-    })),
-    education: form.education.filter(e => e.institution || e.degree).map(e => ({
-      institution: e.institution, degree: e.degree,
-      period: `${e.start}${e.end ? ` – ${e.end}` : ''}`,
-    })),
+
+    experience: form.experience
+      .filter(e => e.company || e.role)
+      .map(e => ({
+        company: e.company,
+        role: e.role,
+        location: e.location,
+        employmentType: e.employmentType,
+        period: `${e.start}${e.current ? ' – Present' : e.end ? ` – ${e.end}` : ''}`,
+        bullets: e.desc
+          ? e.desc
+            .split('\n')
+            .map(b => cleanBulletForPreview(b, e))
+            .filter(Boolean)
+          : [],
+      })),
+
+    education: form.education
+      .filter(e => e.institution || e.degree)
+      .map(e => ({
+        institution: e.institution,
+        degree: e.degree,
+        field: e.field,
+        location: e.location,
+        period: `${e.start}${e.end ? ` – ${e.end}` : ''}`,
+        gpa: e.gpa,
+        coursework: splitList(e.coursework),
+        achievements: splitList(e.achievements),
+      })),
+
+    projects: form.projects
+      .filter(p => p.name || p.description)
+      .map(p => ({
+        name: p.name,
+        description: p.description,
+        role: p.role,
+        technologies: splitList(p.technologies),
+        period: `${p.start}${p.end ? ` – ${p.end}` : ''}`,
+        url: p.url,
+        github: p.github,
+      })),
+
     skills: splitList(form.skills),
-    languages: splitList(form.languages),
-    hobbies: splitList(form.hobbies),
+
+    languages: form.languages
+      .filter(l => l.name.trim())
+      .map(l => ({
+        name: l.name,
+        level: l.level,
+      })),
+
+    certifications: form.certifications
+      .filter(c => c.name || c.issuer)
+      .map(c => ({
+        name: c.name,
+        issuer: c.issuer,
+        date: c.date,
+        credentialId: c.credentialId,
+        url: c.url,
+      })),
+
     achievements: form.achievements
-      ? form.achievements.split(/[\n,]/).map(cleanAchievementForPreview).filter(Boolean)
-      : [],
+      .filter(a => a.title || a.description)
+      .map(a => ({
+        title: a.title,
+        organization: a.organization,
+        date: a.date,
+        description: a.description,
+      })),
+
+    volunteer: form.volunteer
+      .filter(v => v.organization || v.role)
+      .map(v => ({
+        organization: v.organization,
+        role: v.role,
+        location: v.location,
+        period: `${v.start}${v.end ? ` – ${v.end}` : ''}`,
+        bullets: v.desc
+          ? v.desc.split('\n').filter(Boolean)
+          : [],
+      })),
+
+    hobbies: splitList(form.hobbies),
   };
 }
-
 // General ATS score — computed locally, no API needed
 function computeQuickScore(r: ResumeOutput): number {
   let score = 0;
@@ -153,7 +238,30 @@ function computeQuickScore(r: ResumeOutput): number {
 }
 
 function resumeWordCount(r: ResumeOutput): number {
-  const all = [r.summary, ...(r.experience?.flatMap(e => e.bullets) ?? []), ...(r.achievements ?? []), r.skills?.join(' ') ?? '', r.languages?.join(' ') ?? '', r.hobbies?.join(' ') ?? ''].join(' ');
+  const all = [
+    r.summary,
+    ...(r.experience?.flatMap(e => e.bullets ?? []) ?? []),
+    ...(r.education?.flatMap(e => [
+      e.degree ?? '',
+      e.field ?? '',
+      ...(e.coursework ?? []),
+      ...(e.achievements ?? []),
+    ]) ?? []),
+    ...(r.projects?.flatMap(p => [
+      p.name ?? '',
+      p.description ?? '',
+      p.role ?? '',
+      ...(p.technologies ?? []),
+      ...(p.bullets ?? []),
+    ]) ?? []),
+    ...(r.certifications?.flatMap(c => [c.name ?? '', c.issuer ?? '']) ?? []),
+    ...(r.achievements?.flatMap(a => [a.title ?? '', a.description ?? '']) ?? []),
+    ...(r.volunteer?.flatMap(v => [v.organization ?? '', v.role ?? '', ...(v.bullets ?? [])]) ?? []),
+    ...(r.skills ?? []),
+    ...(r.languages?.flatMap(l => [l.name ?? '', l.level ?? '']) ?? []),
+    ...(r.hobbies ?? []),
+  ].join(' ');
+
   return all.trim() ? all.trim().split(/\s+/).length : 0;
 }
 
@@ -170,17 +278,85 @@ function hasResumeContent(resume: ResumeOutput): boolean {
     resume.name ||
     resume.title ||
     resume.summary ||
-    Boolean(resume.photo) ||
-    Boolean(resume.skills?.length) ||
-    Boolean(resume.languages?.length) ||
-    Boolean(resume.hobbies?.length) ||
-    resume.experience.some(exp => exp.company || exp.role || exp.bullets.length) ||
-    resume.education.some(edu => edu.institution || edu.degree)
+    resume.photo ||
+    resume.linkedin ||
+    resume.portfolio ||
+    resume.github ||
+    resume.skills?.length ||
+    resume.languages?.length ||
+    resume.hobbies?.length ||
+    resume.experience?.some(exp => exp.company || exp.role || exp.bullets?.length) ||
+    resume.education?.some(edu => edu.institution || edu.degree) ||
+    resume.projects?.some(project => project.name || project.description) ||
+    resume.certifications?.some(cert => cert.name || cert.issuer) ||
+    resume.achievements?.some(item => item.title || item.description) ||
+    resume.volunteer?.some(item => item.organization || item.role)
   );
 }
 
-const EMPTY_EXP = (): Experience => ({ company: '', role: '', start: '', end: '', desc: '' });
-const EMPTY_EDU = (): Education => ({ institution: '', degree: '', start: '', end: '' });
+const EMPTY_EXP = (): Experience => ({
+  company: '',
+  role: '',
+  location: '',
+  employmentType: 'Full-time',
+  start: '',
+  end: '',
+  current: false,
+  desc: '',
+});
+
+const EMPTY_EDU = (): Education => ({
+  institution: '',
+  degree: '',
+  field: '',
+  location: '',
+  start: '',
+  end: '',
+  gpa: '',
+  coursework: '',
+  achievements: '',
+});
+
+const EMPTY_PROJECT = (): Project => ({
+  name: '',
+  description: '',
+  role: '',
+  technologies: '',
+  start: '',
+  end: '',
+  url: '',
+  github: '',
+});
+
+const EMPTY_CERT = (): Certification => ({
+  name: '',
+  issuer: '',
+  date: '',
+  credentialId: '',
+  url: '',
+});
+
+const EMPTY_ACHIEVEMENT = (): Achievement => ({
+  title: '',
+  organization: '',
+  date: '',
+  description: '',
+});
+
+const EMPTY_VOLUNTEER = (): VolunteerExperience => ({
+  organization: '',
+  role: '',
+  location: '',
+  start: '',
+  end: '',
+  desc: '',
+});
+
+const EMPTY_LANGUAGE = (): Language => ({
+  name: '',
+  level: '',
+});
+
 const EMPTY_FORM = (): FormData => ({
   name: '',
   title: '',
@@ -188,31 +364,123 @@ const EMPTY_FORM = (): FormData => ({
   phone: '',
   location: '',
   linkedin: '',
+  portfolio: '',
+  github: '',
   photo: '',
   summary: '',
   skills: '',
-  languages: '',
+  languages: [],
   hobbies: '',
-  achievements: '',
   experience: [EMPTY_EXP()],
   education: [EMPTY_EDU()],
+  projects: [],
+  certifications: [],
+  achievements: [],
+  volunteer: [],
 });
-
 function normalizeForm(value?: Partial<FormData> | null): FormData {
   const base = EMPTY_FORM();
+
   if (!value) return base;
+
+  const oldLanguages = value.languages as
+    | Language[]
+    | string
+    | undefined;
+
+  const languages: Language[] =
+    Array.isArray(oldLanguages)
+      ? oldLanguages
+      : typeof oldLanguages === 'string'
+        ? oldLanguages
+          .split(/[\n,]/)
+          .map(item => item.trim())
+          .filter(Boolean)
+          .map(item => {
+            const parts = item.split(/\s*-\s*/);
+
+            return {
+              name: parts[0] ?? '',
+              level: parts.slice(1).join(' - ') ?? '',
+            };
+          })
+        : [];
+
+  const oldAchievements = value.achievements as
+    | Achievement[]
+    | string
+    | undefined;
+
+  const achievements: Achievement[] =
+    Array.isArray(oldAchievements)
+      ? oldAchievements
+      : typeof oldAchievements === 'string'
+        ? oldAchievements
+          .split(/[\n,]/)
+          .map(item => item.trim())
+          .filter(Boolean)
+          .map(item => ({
+            title: item,
+            organization: '',
+            date: '',
+            description: '',
+          }))
+        : [];
 
   return {
     ...base,
     ...value,
-    experience: value.experience?.length ? value.experience : [EMPTY_EXP()],
-    education: value.education?.length ? value.education : [EMPTY_EDU()],
+
+    experience: value.experience?.length
+      ? value.experience.map(exp => ({
+        ...EMPTY_EXP(),
+        ...exp,
+      }))
+      : [EMPTY_EXP()],
+
+    education: value.education?.length
+      ? value.education.map(edu => ({
+        ...EMPTY_EDU(),
+        ...edu,
+      }))
+      : [EMPTY_EDU()],
+
+    projects: value.projects?.length
+      ? value.projects.map(project => ({
+        ...EMPTY_PROJECT(),
+        ...project,
+      }))
+      : [],
+
+    certifications: value.certifications?.length
+      ? value.certifications.map(cert => ({
+        ...EMPTY_CERT(),
+        ...cert,
+      }))
+      : [],
+
+    achievements,
+
+    volunteer: value.volunteer?.length
+      ? value.volunteer.map(item => ({
+        ...EMPTY_VOLUNTEER(),
+        ...item,
+      }))
+      : [],
+
+    languages,
   };
 }
 
-function normalizeResume(value?: Partial<ResumeOutput> | null, fallbackForm?: FormData): ResumeOutput | null {
+function normalizeResume(
+  value?: Partial<ResumeOutput> | null,
+  fallbackForm?: FormData
+): ResumeOutput | null {
   if (!value) return null;
-  const fallbackResume = fallbackForm ? formToResume(fallbackForm) : null;
+
+  const fallbackResume = fallbackForm
+    ? formToResume(fallbackForm)
+    : null;
 
   return {
     name: value.name ?? fallbackResume?.name ?? '',
@@ -220,18 +488,58 @@ function normalizeResume(value?: Partial<ResumeOutput> | null, fallbackForm?: Fo
     email: value.email ?? fallbackResume?.email ?? '',
     phone: value.phone ?? fallbackResume?.phone ?? '',
     location: value.location ?? fallbackResume?.location ?? '',
+
     linkedin: value.linkedin ?? fallbackResume?.linkedin ?? '',
+    portfolio: value.portfolio ?? fallbackResume?.portfolio ?? '',
+    github: value.github ?? fallbackResume?.github ?? '',
+
     photo: value.photo ?? fallbackResume?.photo ?? '',
     summary: value.summary ?? fallbackResume?.summary ?? '',
-    experience: (value.experience ?? fallbackResume?.experience ?? []).map(exp => ({
-      ...exp,
-      bullets: cleanPreviewList(exp.bullets),
-    })),
-    education: value.education ?? fallbackResume?.education ?? [],
-    skills: cleanPreviewList(value.skills ?? fallbackResume?.skills ?? []),
-    languages: cleanPreviewList(value.languages ?? fallbackResume?.languages ?? []),
-    hobbies: cleanPreviewList(value.hobbies ?? fallbackResume?.hobbies ?? []),
-    achievements: (value.achievements ?? fallbackResume?.achievements ?? []).map(cleanAchievementForPreview).filter(Boolean),
+
+    experience:
+      value.experience ??
+      fallbackResume?.experience ??
+      [],
+
+    education:
+      value.education ??
+      fallbackResume?.education ??
+      [],
+
+    projects:
+      value.projects ??
+      fallbackResume?.projects ??
+      [],
+
+    skills:
+      value.skills ??
+      fallbackResume?.skills ??
+      [],
+
+    languages:
+      value.languages ??
+      fallbackResume?.languages ??
+      [],
+
+    certifications:
+      value.certifications ??
+      fallbackResume?.certifications ??
+      [],
+
+    achievements:
+      value.achievements ??
+      fallbackResume?.achievements ??
+      [],
+
+    volunteer:
+      value.volunteer ??
+      fallbackResume?.volunteer ??
+      [],
+
+    hobbies:
+      value.hobbies ??
+      fallbackResume?.hobbies ??
+      [],
   };
 }
 
@@ -248,7 +556,12 @@ const TEMPLATES: { id: TemplateId; label: string; desc: string; color: string }[
 ];
 const TEMPLATE_MAP = { classic: ClassicTemplate, modern: ModernTemplate, minimal: MinimalTemplate, executive: ExecutiveTemplate, creative: CreativeTemplate, compact: CompactTemplate, bold: BoldTemplate, 'photo-sidebar': PhotoSidebarTemplate };
 
-const LEFT_TABS = ['Basics', 'Experience', 'Education', 'Skills'] as const;
+const LEFT_TABS = [
+  'Basics',
+  'Experience',
+  'Education',
+  'More',
+] as const;
 const RIGHT_PANELS = [
   { id: 'preview', label: 'Preview', icon: '📄' },
   { id: 'coach', label: 'Coach', icon: '✓' },
@@ -388,6 +701,7 @@ export default function Home() {
   const [rightPanel, setRightPanel] = useState<RightPanel>('preview');
   const [template, setTemplate] = useState<TemplateId>('classic');
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showMissingItems, setShowMissingItems] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showPrintView, setShowPrintView] = useState(false);
@@ -505,7 +819,234 @@ export default function Home() {
   const delExp = (i: number) => { markFormEdited(); setForm(f => ({ ...f, experience: f.experience.filter((_, x) => x !== i) })); };
   const addEdu = () => { markFormEdited(); setForm(f => ({ ...f, education: [...f.education, EMPTY_EDU()] })); };
   const delEdu = (i: number) => { markFormEdited(); setForm(f => ({ ...f, education: f.education.filter((_, x) => x !== i) })); };
+  const upProject = (
+  i: number,
+  key: keyof Project,
+  value: string
+) => {
+  markFormEdited();
 
+  setForm(prev => {
+    const items = [...prev.projects];
+
+    items[i] = {
+      ...items[i],
+      [key]: value,
+    };
+
+    return {
+      ...prev,
+      projects: items,
+    };
+  });
+};
+
+const addProject = () => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    projects: [
+      ...prev.projects,
+      EMPTY_PROJECT(),
+    ],
+  }));
+};
+
+const delProject = (i: number) => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    projects: prev.projects.filter(
+      (_, index) => index !== i
+    ),
+  }));
+};
+
+const upCert = (
+  i: number,
+  key: keyof Certification,
+  value: string
+) => {
+  markFormEdited();
+
+  setForm(prev => {
+    const items = [...prev.certifications];
+
+    items[i] = {
+      ...items[i],
+      [key]: value,
+    };
+
+    return {
+      ...prev,
+      certifications: items,
+    };
+  });
+};
+
+const addCert = () => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    certifications: [
+      ...prev.certifications,
+      EMPTY_CERT(),
+    ],
+  }));
+};
+
+const delCert = (i: number) => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    certifications:
+      prev.certifications.filter(
+        (_, index) => index !== i
+      ),
+  }));
+};
+
+const upAchievement = (
+  i: number,
+  key: keyof Achievement,
+  value: string
+) => {
+  markFormEdited();
+
+  setForm(prev => {
+    const items = [...prev.achievements];
+
+    items[i] = {
+      ...items[i],
+      [key]: value,
+    };
+
+    return {
+      ...prev,
+      achievements: items,
+    };
+  });
+};
+
+const addAchievement = () => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    achievements: [
+      ...prev.achievements,
+      EMPTY_ACHIEVEMENT(),
+    ],
+  }));
+};
+
+const delAchievement = (i: number) => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    achievements:
+      prev.achievements.filter(
+        (_, index) => index !== i
+      ),
+  }));
+};
+
+const upVolunteer = (
+  i: number,
+  key: keyof VolunteerExperience,
+  value: string
+) => {
+  markFormEdited();
+
+  setForm(prev => {
+    const items = [...prev.volunteer];
+
+    items[i] = {
+      ...items[i],
+      [key]: value,
+    };
+
+    return {
+      ...prev,
+      volunteer: items,
+    };
+  });
+};
+
+const addVolunteer = () => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    volunteer: [
+      ...prev.volunteer,
+      EMPTY_VOLUNTEER(),
+    ],
+  }));
+};
+
+const delVolunteer = (i: number) => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    volunteer:
+      prev.volunteer.filter(
+        (_, index) => index !== i
+      ),
+  }));
+};
+
+const upLanguage = (
+  i: number,
+  key: keyof Language,
+  value: string
+) => {
+  markFormEdited();
+
+  setForm(prev => {
+    const items = [...prev.languages];
+
+    items[i] = {
+      ...items[i],
+      [key]: value,
+    };
+
+    return {
+      ...prev,
+      languages: items,
+    };
+  });
+};
+
+const addLanguage = () => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    languages: [
+      ...prev.languages,
+      EMPTY_LANGUAGE(),
+    ],
+  }));
+};
+
+const delLanguage = (i: number) => {
+  markFormEdited();
+
+  setForm(prev => ({
+    ...prev,
+    languages:
+      prev.languages.filter(
+        (_, index) => index !== i
+      ),
+  }));
+};
   const applySummaryTemplate = (id: SummaryTemplateId) => {
     setF('summary', buildSummaryTemplate(form, id));
     toast('Summary template applied.', 'info');
@@ -525,8 +1066,14 @@ export default function Home() {
   const appendAchievementTemplate = (id: AchievementTemplateId) => {
     const template = ACHIEVEMENT_TEMPLATES.find(item => item.id === id)?.text;
     if (!template) return;
-    const current = form.achievements.trim();
-    setF('achievements', current ? `${current}\n${template}` : template);
+    markFormEdited();
+    setForm(prev => ({
+      ...prev,
+      achievements: [
+        ...prev.achievements,
+        { title: template, organization: '', date: '', description: '' },
+      ],
+    }));
   };
 
   const requirePro = (action: () => void) => { if (!isPro) { setShowUpgrade(true); return; } action(); };
@@ -719,40 +1266,359 @@ export default function Home() {
     { label: 'Education', filled: form.education.some(e => e.institution) },
     { label: 'Skills', filled: !!(form.skills) },
   ];
+  // ── Basics (name, title, email, phone, location, linkedin) ──
+  const basicsFields: [string, string][] = [
+    ['name', form.name],
+    ['title', form.title],
+    ['email', form.email],
+    ['phone', form.phone],
+    ['location', form.location],
+    ['linkedin', form.linkedin],
+    ['portfolio', form.portfolio],
+    ['github', form.github],
+  ];
+  const basicsFilled = basicsFields.filter(([, v]) => v.trim()).length;
+  const basicsPct = Math.round((basicsFilled / basicsFields.length) * 100);
+  const missingBasics = basicsFields.filter(([, v]) => !v.trim()).map(([label]) => label);
 
+  // ── Experience ──
+  const hasFilledExperience = form.experience.some(e => e.company.trim() && e.role.trim());
+  const workBulletsCount = form.experience.reduce(
+    (sum, e) => sum + (e.desc ? e.desc.split('\n').filter(line => line.trim()).length : 0),
+    0
+  );
+  const experiencePct = Math.round(
+    (hasFilledExperience ? 50 : 0) + Math.min(50, Math.round((workBulletsCount / 6) * 50))
+  );
+
+  // ── Education ──
+  const filledEduCount = form.education.filter(e => e.institution.trim() && e.degree.trim()).length;
+  const educationPct = filledEduCount > 0 ? 100 : 0;
+
+  // ── Skills / Languages / Projects / Certifications ──
+  const skillsCount = splitList(form.skills).length;
+  const skillsPct = Math.min(
+    100,
+    Math.round((skillsCount / 6) * 100)
+  );
+
+  const languagesCount = form.languages.filter(
+    language => language.name.trim()
+  ).length;
+
+  const languagesPct =
+    languagesCount > 0 ? 100 : 0;
+
+  const projectsCount = form.projects.filter(
+    project => project.name.trim()
+  ).length;
+
+  const projectsPct = Math.min(
+    100,
+    projectsCount * 50
+  );
+
+  const certificationsCount =
+    form.certifications.filter(cert =>
+      cert.name.trim()
+    ).length;
+
+  const certificationsPct = Math.min(
+    100,
+    certificationsCount * 50
+  );
+
+  const sectionCompletionItems: {
+    label: string;
+    pct: number;
+    tab: number;
+    missing: string;
+  }[] = [
+      {
+        label: 'Basics',
+        pct: basicsPct,
+        tab: 0,
+        missing: missingBasics.length
+          ? `Basics: add ${missingBasics.join(', ')}`
+          : '',
+      },
+
+      {
+        label: 'Experience',
+        pct: experiencePct,
+        tab: 1,
+        missing:
+          !hasFilledExperience && projectsCount === 0
+            ? 'Add experience or projects'
+            : workBulletsCount < 3 && hasFilledExperience
+              ? 'Add a few achievement bullets'
+              : '',
+      },
+
+      {
+        label: 'Education',
+        pct: educationPct,
+        tab: 2,
+        missing:
+          filledEduCount === 0
+            ? 'Add an institution & degree'
+            : '',
+      },
+
+      {
+        label: 'Skills',
+        pct: skillsPct,
+        tab: 3,
+        missing:
+          skillsCount < 6
+            ? `Add ${6 - skillsCount} more skill${6 - skillsCount === 1 ? '' : 's'}`
+            : '',
+      },
+
+      {
+        label: 'Languages',
+        pct: languagesPct,
+        tab: 3,
+        missing: '',
+      },
+
+      {
+        label: 'Projects',
+        pct: projectsPct,
+        tab: 3,
+        missing: '',
+      },
+
+      {
+        label: 'Certifications',
+        pct: certificationsPct,
+        tab: 3,
+        missing: '',
+      },
+    ];
+
+  const overallCompletion = Math.round(
+    sectionCompletionItems.reduce(
+      (sum, item) => sum + item.pct,
+      0
+    ) / sectionCompletionItems.length
+  );
+
+  const completionColor =
+    overallCompletion >= 80
+      ? '#16a34a'
+      : overallCompletion >= 40
+        ? '#d97706'
+        : '#dc2626';
+
+  const missingItems =
+    sectionCompletionItems.filter(item => item.missing);
   if (!mounted) return null;
 
   return (
     <main id="main-content" className="app-shell" style={{ minHeight: '100svh', display: 'flex', flexDirection: 'column', background: bg, color: textPrimary, fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
       <style>{`
-        html, body { overflow-x: hidden; max-width: 100vw; }
-        body { position: relative; }
-        @keyframes spin      { to { transform: rotate(360deg); } }
-        @keyframes fadeIn    { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:translateY(0); } }
-        @keyframes modalIn   { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
-        @keyframes toastIn   { from { opacity:0; transform:translateX(60px); } to { opacity:1; transform:translateX(0); } }
-        @keyframes toastOut  { from { opacity:1; } to { opacity:0; transform:translateX(60px); } }
-        input:focus, textarea:focus { border-color: #1D4ED8 !important; box-shadow: 0 0 0 3px rgba(29,78,216,0.15) !important; }
-        * { box-sizing: border-box; }
-        ::-webkit-scrollbar { width: 4px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: ${D ? '#374151' : '#e5e7eb'}; border-radius: 99px; }
-        .hov-red:hover  { color: #f87171 !important; }
-        .hov-teal:hover { background: rgba(29,78,216,0.1) !important; }
-        .hov-row:hover  { background: ${D ? 'rgba(55,65,81,0.5)' : '#f9fafb'} !important; }
-        .hov-tab:hover  { opacity: 0.8; }
-        .print-preview-sheet #resume-output { min-height: 297mm !important; border-radius: 0 !important; }
-        @media print { .no-print { display: none !important; } body { background: white !important; } }
-        @media (max-width: 768px) {
-          .left-panel { width: 100% !important; min-width: 0 !important; border-right: none !important; border-bottom: 1px solid ${cardBorder}; max-height: none !important; }
-          .body-wrap  { flex-direction: column !important; height: auto !important; min-height: 0 !important; overflow: visible !important; }
-          .right-panel { height: auto !important; min-height: 0 !important; overflow: visible !important; }
-          .editor-scroll,
-          .panel-content { flex: none !important; overflow: visible !important; }
-          .header-pills { display: none !important; }
-          .word-pill { display: none !important; }
-        }
-      `}</style>
+  html,
+  body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    max-width: 100vw;
+  }
+
+  body {
+    position: relative;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: #1D4ED8 !important;
+    box-shadow:
+      0 0 0 3px rgba(29,78,216,0.15) !important;
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes modalIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95);
+    }
+
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @keyframes toastIn {
+    from {
+      opacity: 0;
+      transform: translateX(60px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background:
+      ${D ? '#374151' : '#e5e7eb'};
+    border-radius: 99px;
+  }
+
+  .app-shell {
+    height: 100svh !important;
+    min-height: 100svh !important;
+    max-height: 100svh !important;
+    overflow: hidden !important;
+  }
+
+  .body-wrap {
+    height: calc(100svh - 53px) !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .left-panel {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .right-panel {
+    height: 100% !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+  }
+
+  .editor-scroll {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .panel-content {
+    flex: 1 !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .resume-preview-shell {
+    width: 100%;
+    min-height: 100%;
+  }
+
+  .hov-red:hover {
+    color: #f87171 !important;
+  }
+
+  .hov-teal:hover {
+    background:
+      rgba(29,78,216,0.10) !important;
+  }
+
+  .hov-row:hover {
+    background:
+      ${D
+          ? 'rgba(55,65,81,0.5)'
+          : '#f9fafb'} !important;
+  }
+
+  .hov-tab:hover {
+    opacity: 0.8;
+  }
+
+  .print-preview-sheet #resume-output {
+    min-height: 297mm !important;
+    border-radius: 0 !important;
+  }
+
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+
+    body {
+      background: white !important;
+      overflow: visible !important;
+    }
+  }
+
+  @media (max-width: 768px) {
+    html,
+    body {
+      overflow: auto;
+    }
+
+    .app-shell {
+      height: auto !important;
+      min-height: 100svh !important;
+      max-height: none !important;
+      overflow: visible !important;
+    }
+
+    .body-wrap {
+      height: auto !important;
+      overflow: visible !important;
+      flex-direction: column !important;
+    }
+
+    .left-panel,
+    .right-panel {
+      width: 100% !important;
+      min-width: 0 !important;
+      height: auto !important;
+      overflow: visible !important;
+      border-right: none !important;
+    }
+
+    .editor-scroll,
+    .panel-content {
+      overflow: visible !important;
+    }
+
+    .header-pills,
+    .word-pill {
+      display: none !important;
+    }
+  }
+`}</style>
       <input ref={backupInputRef} type="file" accept="application/json,.json" aria-label="Import project backup" onChange={importBackup} style={{ display: 'none' }} />
 
       {/* ── TOAST CONTAINER ── */}
@@ -877,7 +1743,184 @@ export default function Home() {
               </button>
             ))}
           </div>
+          <div
+            style={{
+              margin: '7px 12px',
+              padding: '8px 10px',
+              borderRadius: 11,
+              border: `1px solid ${cardBorder}`,
+              background: D
+                ? 'rgba(29,78,216,0.08)'
+                : '#EFF6FF',
+              flexShrink: 0,
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 5,
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 800,
+                  color: textPrimary,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.3,
+                }}
+              >
+                Resume completion
+              </span>
 
+              <span
+                style={{
+                  fontSize: 14,
+                  fontWeight: 800,
+                  color: completionColor,
+                }}
+              >
+                {overallCompletion}%
+              </span>
+            </div>
+
+            <div
+              style={{
+                height: 5,
+                borderRadius: 99,
+                background: D ? '#1f2937' : '#dbeafe',
+                overflow: 'hidden',
+                marginBottom: 6,
+              }}
+            >
+              <div
+                style={{
+                  width: `${overallCompletion}%`,
+                  height: '100%',
+                  background: completionColor,
+                  borderRadius: 99,
+                  transition: 'width 0.25s ease',
+                }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                gap: 4,
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
+              }}
+            >
+              {sectionCompletionItems
+                .filter(item =>
+                  ['Basics', 'Experience', 'Education', 'Skills']
+                    .includes(item.label)
+                )
+                .map(item => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => setActiveTab(item.tab)}
+                    style={{
+                      border: 'none',
+                      background:
+                        item.pct >= 100
+                          ? 'rgba(22,163,74,0.10)'
+                          : subtleBg,
+                      color:
+                        item.pct >= 100
+                          ? '#16a34a'
+                          : textSec,
+                      borderRadius: 6,
+                      padding: '3px 6px',
+                      fontSize: 8.5,
+                      fontWeight: 700,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                    }}
+                  >
+                    {item.pct >= 100 ? '✓ ' : ''}
+                    {item.label}
+                    {item.pct > 0 && item.pct < 100
+                      ? ` ${item.pct}%`
+                      : ''}
+                  </button>
+                ))}
+            </div>
+
+            {missingItems.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowMissingItems(value => !value)
+                  }
+                  style={{
+                    marginTop: 5,
+                    padding: 0,
+                    border: 'none',
+                    background: 'transparent',
+                    color: textMuted,
+                    fontSize: 9,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    fontFamily: 'inherit',
+                  }}
+                >
+                  ⚠ {missingItems.length} remaining{' '}
+                  {showMissingItems ? '▴' : '▾'}
+                </button>
+
+                {showMissingItems && (
+                  <div
+                    style={{
+                      marginTop: 5,
+                      paddingTop: 5,
+                      borderTop:
+                        `1px dashed ${cardBorder}`,
+                    }}
+                  >
+                    {missingItems.map(item => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        onClick={() =>
+                          setActiveTab(item.tab)
+                        }
+                        style={{
+                          display: 'block',
+                          width: '100%',
+                          padding: '2px 0',
+                          border: 'none',
+                          background: 'transparent',
+                          textAlign: 'left',
+                          color: BRAND.blue,
+                          fontSize: 9,
+                          cursor: 'pointer',
+                          fontFamily: 'inherit',
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: '#dc2626',
+                            marginRight: 4,
+                            fontWeight: 700,
+                          }}
+                        >
+                          •
+                        </span>
+                        {item.missing}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
           <div className="editor-scroll" style={{ flex: 1, overflowY: 'auto', padding: 14 }}>
             {activeTab === 0 && (
               <div style={{ animation: 'fadeIn 0.15s ease' }}>
@@ -885,11 +1928,7 @@ export default function Home() {
                 {showPhotoControls && (
                   <div style={{ ...secCard, display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
                     <div style={{ width: 64, height: 64, borderRadius: '50%', background: D ? '#374151' : '#e5e7eb', border: `2px solid ${cardBorder}`, overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', color: textMuted, fontSize: 22, fontWeight: 700, flexShrink: 0 }}>
-                      {form.photo ? (
-                        <img src={form.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                      ) : (
-                        form.name.trim().charAt(0).toUpperCase() || 'P'
-                      )}
+                      {form.photo ? <img src={form.photo} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : form.name.trim().charAt(0).toUpperCase() || 'P'}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ margin: '0 0 6px', fontSize: 12, fontWeight: 700, color: textPrimary }}>Profile photo</p>
@@ -910,351 +1949,683 @@ export default function Home() {
                 </div>
                 <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   <div><label style={lbl}>Location</label><input style={inp} aria-label="Location" placeholder="New York, USA" value={form.location} onChange={e => setF('location', e.target.value)} /></div>
-                  <div><label style={lbl}>LinkedIn / Portfolio</label><input style={inp} aria-label="LinkedIn or portfolio" placeholder="linkedin.com/in/jane" value={form.linkedin} onChange={e => setF('linkedin', e.target.value)} /></div>
+                  <div><label style={lbl}>LinkedIn</label><input style={inp} aria-label="LinkedIn" placeholder="linkedin.com/in/jane" value={form.linkedin} onChange={e => setF('linkedin', e.target.value)} /></div>
+                </div>
+                <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  <div><label style={lbl}>Portfolio</label><input style={inp} aria-label="Portfolio" placeholder="janesmith.dev" value={form.portfolio} onChange={e => setF('portfolio', e.target.value)} /></div>
+                  <div><label style={lbl}>GitHub</label><input style={inp} aria-label="GitHub" placeholder="github.com/janesmith" value={form.github} onChange={e => setF('github', e.target.value)} /></div>
                 </div>
                 <label style={{ ...lbl, marginTop: 12 }}>Summary <span style={{ color: textMuted, fontWeight: 400 }}>— optional</span></label>
                 <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} rows={3} placeholder="Paste an existing summary or leave blank…" value={form.summary} onChange={e => setF('summary', e.target.value)} />
                 <div style={{ marginTop: 8 }}>
-                  <span style={{ fontSize: 11, color: textMuted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0 }}>Templates</span>
+                  <span style={{ fontSize: 11, color: textMuted, fontWeight: 600, textTransform: 'uppercase' }}>Templates</span>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                    {SUMMARY_TEMPLATES.map(item => (
-                      <button key={item.id} type="button" onClick={() => applySummaryTemplate(item.id)} style={chipBtn}>
-                        {item.label}
-                      </button>
-                    ))}
+                    {SUMMARY_TEMPLATES.map(item => <button key={item.id} type="button" onClick={() => applySummaryTemplate(item.id)} style={chipBtn}>{item.label}</button>)}
                   </div>
                 </div>
               </div>
             )}
 
-            {activeTab === 1 && (
-              <div style={{ animation: 'fadeIn 0.15s ease' }}>
-                {form.experience.map((exp, i) => (
-                  <div key={i} style={secCard}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0, color: textMuted }}>Position {i + 1}</span>
-                      {form.experience.length > 1 && <button onClick={() => delExp(i)} className="hov-red" style={{ fontSize: 11, color: textMuted, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Remove</button>}
-                    </div>
-                    <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                      <input style={inp} aria-label={`Company for position ${i + 1}`} placeholder="Company" value={exp.company} onChange={e => upExp(i, 'company', e.target.value)} />
-                      <input style={inp} aria-label={`Role for position ${i + 1}`} placeholder="Role / title" value={exp.role} onChange={e => upExp(i, 'role', e.target.value)} />
-                    </div>
-                    <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-                      <input style={inp} aria-label={`Start date for position ${i + 1}`} placeholder="Start (e.g. Jan 2021)" value={exp.start} onChange={e => upExp(i, 'start', e.target.value)} />
-                      <input style={inp} aria-label={`End date for position ${i + 1}`} placeholder="End (or Present)" value={exp.end} onChange={e => upExp(i, 'end', e.target.value)} />
-                    </div>
-                    <div style={{ marginTop: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
-                        <label style={{ ...lbl, marginTop: 0, marginBottom: 0 }}>Key achievements <span style={{ color: textMuted, fontWeight: 400 }}>— one per line</span></label>
-                        {isPro && (
-                          <button onClick={() => improveBullet(i)} disabled={improvingIdx === `${i}-0` || !exp.desc.trim()} style={{ fontSize: 11, padding: '3px 9px', borderRadius: 7, border: `1px solid rgba(29,78,216,0.4)`, background: 'transparent', color: '#1D4ED8', cursor: !exp.desc.trim() ? 'not-allowed' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 4, opacity: !exp.desc.trim() ? 0.5 : 1 }}>
-                            {improvingIdx === `${i}-0` ? <Spin sm /> : '✦'} AI
-                          </button>
-                        )}
-                      </div>
-                      <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.7, minHeight: 76 }} aria-label={`Key achievements for position ${i + 1}`} rows={3} placeholder={'Led team of 5 to deliver on time\nIncreased conversion 23% via A/B testing\nReduced costs by $50k'} value={exp.desc} onChange={e => upExp(i, 'desc', e.target.value)} />
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                        {BULLET_TEMPLATES.map(item => (
-                          <button key={item.id} type="button" onClick={() => appendBulletTemplate(i, item.id)} style={chipBtn}>
-                            + {item.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-                <button onClick={addExp} className="hov-teal" style={{ fontSize: 13, border: `1px solid rgba(29,78,216,0.4)`, borderRadius: 12, padding: '8px 16px', color: '#1D4ED8', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6, transition: 'background 0.15s' }}>
-                  <span style={{ fontSize: 16 }}>+</span> Add position
-                </button>
-              </div>
-            )}
+{activeTab === 1 && (
+                  <div style={{ animation: 'fadeIn 0.15s ease' }}>
+                    {form.experience.map((exp, i) => (
+                      <div key={i} style={secCard}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0, color: textMuted }}>Position {i + 1}</span>
+                          {form.experience.length > 1 && <button onClick={() => delExp(i)} className="hov-red" style={{ fontSize: 11, color: textMuted, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Remove</button>}
+                        </div>
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Company"
+                            value={exp.company}
+                            onChange={e =>
+                              upExp(i, 'company', e.target.value)
+                            }
+                          />
 
-            {activeTab === 2 && (
-              <div style={{ animation: 'fadeIn 0.15s ease' }}>
-                {form.education.map((edu, i) => (
-                  <div key={i} style={secCard}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0, color: textMuted }}>Education {i + 1}</span>
-                      {form.education.length > 1 && <button onClick={() => delEdu(i)} className="hov-red" style={{ fontSize: 11, color: textMuted, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Remove</button>}
-                    </div>
-                    <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                      <input style={inp} aria-label={`Institution for education ${i + 1}`} placeholder="Institution" value={edu.institution} onChange={e => upEdu(i, 'institution', e.target.value)} />
-                      <input style={inp} aria-label={`Degree for education ${i + 1}`} placeholder="Degree / Field" value={edu.degree} onChange={e => upEdu(i, 'degree', e.target.value)} />
-                    </div>
-                    <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
-                      <input style={inp} aria-label={`Start year for education ${i + 1}`} placeholder="Start year" value={edu.start} onChange={e => upEdu(i, 'start', e.target.value)} />
-                      <input style={inp} aria-label={`End year for education ${i + 1}`} placeholder="End year" value={edu.end} onChange={e => upEdu(i, 'end', e.target.value)} />
-                    </div>
-                  </div>
-                ))}
-                <button onClick={addEdu} className="hov-teal" style={{ fontSize: 13, border: `1px solid rgba(29,78,216,0.4)`, borderRadius: 12, padding: '8px 16px', color: '#1D4ED8', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 16 }}>+</span> Add education
-                </button>
-              </div>
-            )}
+                          <input
+                            style={inp}
+                            placeholder="Role / title"
+                            value={exp.role}
+                            onChange={e =>
+                              upExp(i, 'role', e.target.value)
+                            }
+                          />
+                        </div>
 
-            {activeTab === 3 && (
-              <div style={{ animation: 'fadeIn 0.15s ease' }}>
-                <label style={lbl}>Skills <span style={{ color: textMuted, fontWeight: 400 }}>— comma separated</span></label>
-                <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} rows={3} placeholder="Python, SQL, Figma, Leadership…" value={form.skills} onChange={e => setF('skills', e.target.value)} />
-                <div style={{ marginTop: 8 }}>
-                  <span style={{ fontSize: 11, color: textMuted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0 }}>Skill packs</span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
-                    {SKILL_PRESETS.map(item => (
-                      <button key={item.id} type="button" onClick={() => applySkillPreset(item.id)} style={chipBtn}>
-                        + {item.label}
-                      </button>
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                            marginTop: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Location"
+                            value={exp.location}
+                            onChange={e =>
+                              upExp(i, 'location', e.target.value)
+                            }
+                          />
+
+                          <select
+                            style={inp}
+                            value={exp.employmentType}
+                            onChange={e =>
+                              upExp(
+                                i,
+                                'employmentType',
+                                e.target.value
+                              )
+                            }
+                          >
+                            <option value="Full-time">Full-time</option>
+                            <option value="Part-time">Part-time</option>
+                            <option value="Contract">Contract</option>
+                            <option value="Freelance">Freelance</option>
+                            <option value="Internship">Internship</option>
+                            <option value="Temporary">Temporary</option>
+                            <option value="Other">Other</option>
+                          </select>
+                        </div>
+
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                            marginTop: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Start date"
+                            value={exp.start}
+                            onChange={e =>
+                              upExp(i, 'start', e.target.value)
+                            }
+                          />
+
+                          <input
+                            style={inp}
+                            placeholder={
+                              exp.current ? 'Present' : 'End date'
+                            }
+                            value={
+                              exp.current
+                                ? 'Present'
+                                : exp.end
+                            }
+                            disabled={exp.current}
+                            onChange={e =>
+                              upExp(i, 'end', e.target.value)
+                            }
+                          />
+                        </div>
+
+                        <label
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 7,
+                            marginTop: 8,
+                            fontSize: 11,
+                            color: textSec,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={exp.current}
+                            onChange={e => {
+                              markFormEdited();
+
+                              setForm(prev => {
+                                const items = [...prev.experience];
+
+                                items[i] = {
+                                  ...items[i],
+                                  current: e.target.checked,
+                                  end: e.target.checked
+                                    ? ''
+                                    : items[i].end,
+                                };
+
+                                return {
+                                  ...prev,
+                                  experience: items,
+                                };
+                              });
+                            }}
+                          />
+
+                          I currently work here
+                        </label>
+                        <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                          <input style={inp} aria-label={`Start date for position ${i + 1}`} placeholder="Start (e.g. Jan 2021)" value={exp.start} onChange={e => upExp(i, 'start', e.target.value)} />
+                          <input style={inp} aria-label={`End date for position ${i + 1}`} placeholder="End (or Present)" value={exp.end} onChange={e => upExp(i, 'end', e.target.value)} />
+                        </div>
+                        <div style={{ marginTop: 8 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 5 }}>
+                            <label style={{ ...lbl, marginTop: 0, marginBottom: 0 }}>Key achievements <span style={{ color: textMuted, fontWeight: 400 }}>— one per line</span></label>
+                            {isPro && (
+                              <button onClick={() => improveBullet(i)} disabled={improvingIdx === `${i}-0` || !exp.desc.trim()} style={{ fontSize: 11, padding: '3px 9px', borderRadius: 7, border: `1px solid rgba(29,78,216,0.4)`, background: 'transparent', color: '#1D4ED8', cursor: !exp.desc.trim() ? 'not-allowed' : 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 4, opacity: !exp.desc.trim() ? 0.5 : 1 }}>
+                                {improvingIdx === `${i}-0` ? <Spin sm /> : '✦'} AI
+                              </button>
+                            )}
+                          </div>
+                          <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.7, minHeight: 76 }} aria-label={`Key achievements for position ${i + 1}`} rows={3} placeholder={'Led team of 5 to deliver on time\nIncreased conversion 23% via A/B testing\nReduced costs by $50k'} value={exp.desc} onChange={e => upExp(i, 'desc', e.target.value)} />
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                            {BULLET_TEMPLATES.map(item => (
+                              <button key={item.id} type="button" onClick={() => appendBulletTemplate(i, item.id)} style={chipBtn}>
+                                + {item.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     ))}
-                  </div>
-                </div>
-                <label style={{ ...lbl, marginTop: 16 }}>Languages <span style={{ color: textMuted, fontWeight: 400 }}>- comma separated</span></label>
-                <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} rows={2} placeholder="English - Fluent, Hindi - Proficient, Nepali - Native" value={form.languages} onChange={e => setF('languages', e.target.value)} />
-                <label style={{ ...lbl, marginTop: 16 }}>Hobbies <span style={{ color: textMuted, fontWeight: 400 }}>- optional</span></label>
-                <input style={inp} aria-label="Hobbies" placeholder="Writing, Cricket, Music" value={form.hobbies} onChange={e => setF('hobbies', e.target.value)} />
-                <label style={{ ...lbl, marginTop: 16 }}>Achievements & Certifications</label>
-                <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} rows={3} placeholder="AWS Certified, built a product used by 50k users…" value={form.achievements} onChange={e => setF('achievements', e.target.value)} />
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
-                  {ACHIEVEMENT_TEMPLATES.map(item => (
-                    <button key={item.id} type="button" onClick={() => appendAchievementTemplate(item.id)} style={chipBtn}>
-                      + {item.label}
+                    <button onClick={addExp} className="hov-teal" style={{ fontSize: 13, border: `1px solid rgba(29,78,216,0.4)`, borderRadius: 12, padding: '8px 16px', color: '#1D4ED8', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6, transition: 'background 0.15s' }}>
+                      <span style={{ fontSize: 16 }}>+</span> Add position
                     </button>
-                  ))}
-                </div>
+                  </div>
+                )}
+
+                {activeTab === 2 && (
+                  <div style={{ animation: 'fadeIn 0.15s ease' }}>
+                    {form.education.map((edu, i) => (
+                      <div key={i} style={secCard}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0, color: textMuted }}>Education {i + 1}</span>
+                          {form.education.length > 1 && <button onClick={() => delEdu(i)} className="hov-red" style={{ fontSize: 11, color: textMuted, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>Remove</button>}
+                        </div>
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Institution"
+                            value={edu.institution}
+                            onChange={e =>
+                              upEdu(
+                                i,
+                                'institution',
+                                e.target.value
+                              )
+                            }
+                          />
+
+                          <input
+                            style={inp}
+                            placeholder="Degree"
+                            value={edu.degree}
+                            onChange={e =>
+                              upEdu(i, 'degree', e.target.value)
+                            }
+                          />
+                        </div>
+
+                        <input
+                          style={{ ...inp, marginTop: 8 }}
+                          placeholder="Field of study"
+                          value={edu.field}
+                          onChange={e =>
+                            upEdu(i, 'field', e.target.value)
+                          }
+                        />
+
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                            marginTop: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Location"
+                            value={edu.location}
+                            onChange={e =>
+                              upEdu(i, 'location', e.target.value)
+                            }
+                          />
+
+                          <input
+                            style={inp}
+                            placeholder="GPA (optional)"
+                            value={edu.gpa}
+                            onChange={e =>
+                              upEdu(i, 'gpa', e.target.value)
+                            }
+                          />
+                        </div>
+
+                        <div
+                          className="form-grid"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 8,
+                            marginTop: 8,
+                          }}
+                        >
+                          <input
+                            style={inp}
+                            placeholder="Start year"
+                            value={edu.start}
+                            onChange={e =>
+                              upEdu(i, 'start', e.target.value)
+                            }
+                          />
+
+                          <input
+                            style={inp}
+                            placeholder="Graduation year"
+                            value={edu.end}
+                            onChange={e =>
+                              upEdu(i, 'end', e.target.value)
+                            }
+                          />
+                        </div>
+
+                        <textarea
+                          style={{
+                            ...inp,
+                            marginTop: 8,
+                            resize: 'vertical',
+                          }}
+                          rows={2}
+                          placeholder="Relevant coursework"
+                          value={edu.coursework}
+                          onChange={e =>
+                            upEdu(i, 'coursework', e.target.value)
+                          }
+                        />
+
+                        <textarea
+                          style={{
+                            ...inp,
+                            marginTop: 8,
+                            resize: 'vertical',
+                          }}
+                          rows={2}
+                          placeholder="Academic achievements"
+                          value={edu.achievements}
+                          onChange={e =>
+                            upEdu(
+                              i,
+                              'achievements',
+                              e.target.value
+                            )
+                          }
+                        />
+                      </div>
+                    ))}
+                    <button onClick={addEdu} className="hov-teal" style={{ fontSize: 13, border: `1px solid rgba(29,78,216,0.4)`, borderRadius: 12, padding: '8px 16px', color: '#1D4ED8', background: 'transparent', cursor: 'pointer', fontFamily: 'inherit', display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 16 }}>+</span> Add education
+                    </button>
+                  </div>
+                )}
+
+                {activeTab === 3 && (
+                  <div style={{ animation: 'fadeIn 0.15s ease' }}>
+                    <div style={secCard}>
+                      <label style={{ ...lbl, marginTop: 0 }}>Skills <span style={{ color: textMuted, fontWeight: 400 }}>— comma separated</span></label>
+                      <textarea style={{ ...inp, resize: 'vertical', lineHeight: 1.6 }} rows={3} placeholder="Python, SQL, Figma, Leadership…" value={form.skills} onChange={e => setF('skills', e.target.value)} />
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                        {SKILL_PRESETS.map(item => <button key={item.id} type="button" onClick={() => applySkillPreset(item.id)} style={chipBtn}>+ {item.label}</button>)}
+                      </div>
+                    </div>
+
+                    <div style={secCard}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 12, fontWeight: 700 }}>Languages</span>
+                        <button type="button" onClick={addLanguage} style={chipBtn}>+ Add</button>
+                      </div>
+                      {form.languages.map((language, i) => (
+                        <div key={i} className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: 8, alignItems: 'end' }}>
+                          <div><label style={lbl}>Language</label><input style={inp} placeholder="English" value={language.name} onChange={e => upLanguage(i, 'name', e.target.value)} /></div>
+                          <div><label style={lbl}>Proficiency</label><select style={inp} value={language.level} onChange={e => upLanguage(i, 'level', e.target.value)}><option value="">Select level</option><option>Native</option><option>Fluent</option><option>Advanced</option><option>Proficient</option><option>Intermediate</option><option>Basic</option></select></div>
+                          <button type="button" onClick={() => delLanguage(i)} className="hov-red" style={{ border: 'none', background: 'transparent', color: textMuted, cursor: 'pointer', fontSize: 11, fontFamily: 'inherit', paddingBottom: 10 }}>Remove</button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={secCard}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 12, fontWeight: 700 }}>Projects</span><button type="button" onClick={addProject} style={chipBtn}>+ Add</button></div>
+                      {form.projects.map((project, i) => (
+                        <div key={i} style={{ borderTop: i ? `1px solid ${cardBorder}` : 'none', marginTop: i ? 12 : 8, paddingTop: i ? 12 : 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: textMuted }}>Project {i + 1}</span><button type="button" onClick={() => delProject(i)} className="hov-red" style={{ border: 'none', background: 'transparent', color: textMuted, cursor: 'pointer', fontSize: 11 }}>Remove</button></div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Name</label><input style={inp} value={project.name} placeholder="Project name" onChange={e => upProject(i, 'name', e.target.value)} /></div>
+                            <div><label style={lbl}>Role</label><input style={inp} value={project.role} placeholder="Developer" onChange={e => upProject(i, 'role', e.target.value)} /></div>
+                          </div>
+                          <label style={lbl}>Description</label><textarea style={{ ...inp, resize: 'vertical' }} rows={2} value={project.description} placeholder="What you built or achieved…" onChange={e => upProject(i, 'description', e.target.value)} />
+                          <label style={lbl}>Technologies</label><input style={inp} value={project.technologies} placeholder="React, Next.js, Firebase" onChange={e => upProject(i, 'technologies', e.target.value)} />
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Start</label><input style={inp} value={project.start} onChange={e => upProject(i, 'start', e.target.value)} /></div>
+                            <div><label style={lbl}>End</label><input style={inp} value={project.end} onChange={e => upProject(i, 'end', e.target.value)} /></div>
+                          </div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>URL</label><input style={inp} value={project.url} placeholder="example.com/project" onChange={e => upProject(i, 'url', e.target.value)} /></div>
+                            <div><label style={lbl}>GitHub</label><input style={inp} value={project.github} placeholder="github.com/..." onChange={e => upProject(i, 'github', e.target.value)} /></div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={secCard}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 12, fontWeight: 700 }}>Certifications</span><button type="button" onClick={addCert} style={chipBtn}>+ Add</button></div>
+                      {form.certifications.map((cert, i) => (
+                        <div key={i} style={{ borderTop: i ? `1px solid ${cardBorder}` : 'none', marginTop: i ? 12 : 8, paddingTop: i ? 12 : 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: textMuted }}>Certification {i + 1}</span><button type="button" onClick={() => delCert(i)} className="hov-red" style={{ border: 'none', background: 'transparent', color: textMuted, cursor: 'pointer', fontSize: 11 }}>Remove</button></div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Name</label><input style={inp} value={cert.name} placeholder="Certification name" onChange={e => upCert(i, 'name', e.target.value)} /></div>
+                            <div><label style={lbl}>Issuer</label><input style={inp} value={cert.issuer} placeholder="Issuer" onChange={e => upCert(i, 'issuer', e.target.value)} /></div>
+                          </div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Date</label><input style={inp} value={cert.date} placeholder="2026" onChange={e => upCert(i, 'date', e.target.value)} /></div>
+                            <div><label style={lbl}>Credential ID</label><input style={inp} value={cert.credentialId} onChange={e => upCert(i, 'credentialId', e.target.value)} /></div>
+                          </div>
+                          <label style={lbl}>URL</label><input style={inp} value={cert.url} placeholder="https://…" onChange={e => upCert(i, 'url', e.target.value)} />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={secCard}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 12, fontWeight: 700 }}>Awards & Achievements</span><button type="button" onClick={addAchievement} style={chipBtn}>+ Add</button></div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{ACHIEVEMENT_TEMPLATES.map(item => <button key={item.id} type="button" onClick={() => appendAchievementTemplate(item.id)} style={chipBtn}>+ {item.label}</button>)}</div>
+                      {form.achievements.map((achievement, i) => (
+                        <div key={i} style={{ borderTop: i ? `1px solid ${cardBorder}` : 'none', marginTop: i ? 12 : 8, paddingTop: i ? 12 : 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: textMuted }}>Achievement {i + 1}</span><button type="button" onClick={() => delAchievement(i)} className="hov-red" style={{ border: 'none', background: 'transparent', color: textMuted, cursor: 'pointer', fontSize: 11 }}>Remove</button></div>
+                          <label style={lbl}>Title</label><input style={inp} value={achievement.title} placeholder="Achievement title" onChange={e => upAchievement(i, 'title', e.target.value)} />
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Organization</label><input style={inp} value={achievement.organization} onChange={e => upAchievement(i, 'organization', e.target.value)} /></div>
+                            <div><label style={lbl}>Date</label><input style={inp} value={achievement.date} onChange={e => upAchievement(i, 'date', e.target.value)} /></div>
+                          </div>
+                          <label style={lbl}>Description</label><textarea style={{ ...inp, resize: 'vertical' }} rows={2} value={achievement.description} onChange={e => upAchievement(i, 'description', e.target.value)} />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={secCard}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 12, fontWeight: 700 }}>Volunteer Experience</span><button type="button" onClick={addVolunteer} style={chipBtn}>+ Add</button></div>
+                      {form.volunteer.map((item, i) => (
+                        <div key={i} style={{ borderTop: i ? `1px solid ${cardBorder}` : 'none', marginTop: i ? 12 : 8, paddingTop: i ? 12 : 0 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between' }}><span style={{ fontSize: 11, color: textMuted }}>Volunteer role {i + 1}</span><button type="button" onClick={() => delVolunteer(i)} className="hov-red" style={{ border: 'none', background: 'transparent', color: textMuted, cursor: 'pointer', fontSize: 11 }}>Remove</button></div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Organization</label><input style={inp} value={item.organization} onChange={e => upVolunteer(i, 'organization', e.target.value)} /></div>
+                            <div><label style={lbl}>Role</label><input style={inp} value={item.role} onChange={e => upVolunteer(i, 'role', e.target.value)} /></div>
+                          </div>
+                          <div className="form-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <div><label style={lbl}>Location</label><input style={inp} value={item.location} onChange={e => upVolunteer(i, 'location', e.target.value)} /></div>
+                            <div><label style={lbl}>Start</label><input style={inp} value={item.start} onChange={e => upVolunteer(i, 'start', e.target.value)} /></div>
+                          </div>
+                          <label style={lbl}>End</label><input style={inp} value={item.end} onChange={e => upVolunteer(i, 'end', e.target.value)} />
+                          <label style={lbl}>Description / bullets</label><textarea style={{ ...inp, resize: 'vertical' }} rows={3} value={item.desc} onChange={e => upVolunteer(i, 'desc', e.target.value)} />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div style={secCard}>
+                      <label style={{ ...lbl, marginTop: 0 }}>Hobbies <span style={{ color: textMuted, fontWeight: 400 }}>— optional</span></label>
+                      <input style={inp} value={form.hobbies} placeholder="Writing, Cricket, Music" onChange={e => setF('hobbies', e.target.value)} />
+                    </div>
+                  </div>
+                )}
+
               </div>
-            )}
-          </div>
 
           {/* Buttons */}
-          <div style={{ padding: '12px 14px', borderTop: `1px solid ${cardBorder}`, display: 'flex', flexDirection: 'column', gap: 7, flexShrink: 0, background: cardBg }}>
-            <button onClick={() => requirePro(generateResume)} disabled={loading} style={{ width: '100%', padding: '10px 0', borderRadius: 11, border: 'none', background: loading ? '#93C5FD' : '#1D4ED8', color: '#fff', fontSize: 13, fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: loading ? 0.8 : 1, transition: 'background 0.15s', fontFamily: 'inherit' }}>
-              {loading ? <><Spinner light /> Generating…</> : isPro ? '✦ Enhance with AI' : '🔒 Enhance with AI (Pro)'}
-            </button>
-            <button onClick={() => setRightPanel('cover')} style={{ width: '100%', padding: '8px 0', borderRadius: 11, border: `1px solid rgba(29,78,216,0.5)`, background: 'transparent', color: '#1D4ED8', fontSize: 13, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: 'all 0.15s', fontFamily: 'inherit' }}>
-              ✉ Cover letter tools
-            </button>
-            <button onClick={clearAll} style={{ width: '100%', padding: '7px 0', borderRadius: 11, border: `1px solid ${cardBorder}`, background: 'transparent', color: textMuted, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
-              Clear all
-            </button>
-          </div>
-        </div>
-
-        {/* ══ RIGHT PANEL ══ */}
-        <div className="right-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowX: 'visible', overflowY: 'hidden', background: bg }}>
-          <div
-            className="right-toolbar"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              padding: '8px 14px',
-              borderBottom: `1px solid ${cardBorder}`,
-              background: cardBg,
-              flexShrink: 0,
-              gap: 6,
-              flexWrap: 'wrap',
-              overflow: 'visible',
-              position: 'relative',
-              zIndex: 1000
-            }}
-          >
-            <div className="panel-tabs" role="tablist" aria-label="Resume workspace panels" style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-              {RIGHT_PANELS.map(p => {
-                const locked = !isPro && p.id !== 'preview' && p.id !== 'coach' && p.id !== 'saved';
-                const isActive = rightPanel === p.id;
-                return (
-                  <button key={p.id} type="button" role="tab" aria-selected={isActive} aria-disabled={locked} onClick={() => locked ? setShowUpgrade(true) : setRightPanel(p.id)} className="hov-tab"
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: 'none', cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s', background: isActive ? '#1D4ED8' : 'transparent', color: isActive ? '#fff' : textSec, opacity: locked ? 0.6 : 1, position: 'relative' }}>
-                    <span style={{ fontSize: 11 }}>{locked ? '🔒' : p.icon}</span>
-                    {p.label}
-                    {/* ATS score badge on the ATS tab */}
-                    {p.id === 'ats' && !locked && (
-                      <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, background: isActive ? 'rgba(255,255,255,0.25)' : scoreColor, color: isActive ? '#fff' : '#fff', marginLeft: 2 }}>
-                        {quickScore}
-                      </span>
-                    )}
-                    {p.id === 'coach' && !locked && (
-                      <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, background: isActive ? 'rgba(255,255,255,0.25)' : coachInsights.exportReady ? '#1D4ED8' : '#fbbf24', color: '#fff', marginLeft: 2 }}>
-                        {coachInsights.score}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {rightPanel === 'preview' && (
-              <div
-                className="preview-actions"
-                style={{
-                  display: 'flex',
-                  gap: 5,
-                  alignItems: 'center',
-
-                  position: 'relative',
-                  zIndex: 9999
-                }}
-              >
-                <button onClick={() => setRightPanel('coach')} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 600, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: a4FitColor, cursor: 'pointer', fontFamily: 'inherit' }}>
-                  A4 {coachInsights.a4Fit.label}
-                </button>
-                <div style={{ flexShrink: 0 }}>
-                  <button
-                    ref={templateButtonRef}
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={showTemplates}
-                    onClick={() => { closeExport(); setShowTemplates(o => !o); }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: textSec, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
-                  >
-                    Templates: {TEMPLATES.find(t => t.id === template)?.label} ▾
-                  </button>
-                  <FloatingMenu open={showTemplates} anchorRef={templateButtonRef} onClose={closeTemplates} surface={cardBg} border={cardBorder} label="Resume templates" width={216}>
-                    {TEMPLATES.map(t => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={template === t.id}
-                        onClick={() => { setTemplate(t.id); closeTemplates(); }}
-                        className="hov-row"
-                        style={{ width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 8, fontSize: 12, display: 'flex', alignItems: 'center', gap: 9, background: template === t.id ? 'rgba(29,78,216,0.10)' : 'transparent', color: textPrimary, cursor: 'pointer', fontFamily: 'inherit', border: 'none' }}
-                      >
-                        <div style={{ width: 7, height: 7, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
-                        <div style={{ minWidth: 0 }}>
-                          <p style={{ margin: 0, fontWeight: 700, fontSize: 11, color: template === t.id ? BRAND.blue : textPrimary }}>{t.label} {template === t.id ? '✓' : ''}</p>
-                          <p style={{ margin: 0, fontSize: 9, color: textMuted }}>{t.desc}</p>
-                        </div>
-                      </button>
-                    ))}
-                  </FloatingMenu>
-                </div>
-                <button onClick={() => setShowPrintView(true)} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: textSec, cursor: 'pointer', fontFamily: 'inherit' }}>🖨</button>
-                <div style={{ flexShrink: 0 }}>
-                  <button
-                    ref={exportButtonRef}
-                    type="button"
-                    aria-haspopup="menu"
-                    aria-expanded={exportOpen}
-                    onClick={() => { closeTemplates(); setExportOpen(o => !o); }}
-                    style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 600, borderRadius: 9, border: 'none', background: BRAND.blue, color: '#fff', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
-                  >
-                    Export ▾
-                  </button>
-                  <FloatingMenu open={exportOpen} anchorRef={exportButtonRef} onClose={closeExport} surface={cardBg} border={cardBorder} label="Export options" width={220}>
-                    {[
-                      {
-                        label: 'Download PDF',
-                        action: () => {
-                          const safeName = (liveResume.name || 'resume').replace(/\s+/g, '_');
-                          downloadPDF('resume-output', `${safeName}_resume.pdf`);
-                          closeExport();
-                        },
-                      },
-                      {
-                        label: 'Download Word (.docx)',
-                        action: () => {
-                          downloadDOCX(liveResume);
-                          closeExport();
-                        },
-                      },
-                      {
-                        label: 'Download HTML',
-                        action: () => {
-                          downloadHTML(liveResume);
-                          closeExport();
-                        },
-                      },
-                      {
-                        label: copyDone ? 'Copied!' : 'Copy as text',
-                        action: () => {
-                          handleCopy();
-                          closeExport();
-                        },
-                      },
-                      {
-                        label: 'Backup editable project',
-                        action: exportBackup,
-                      },
-                      {
-                        label: 'Import backup',
-                        action: () => {
-                          backupInputRef.current?.click();
-                          closeExport();
-                        },
-                      },
-                    ].map(item => (
-                      <button
-                        key={item.label}
-                        type="button"
-                        role="menuitem"
-                        onClick={item.action}
-                        className="hov-row"
-                        style={{ width: '100%', textAlign: 'left', padding: '10px 12px', border: 'none', borderRadius: 8, background: 'transparent', cursor: 'pointer', color: textPrimary, fontSize: 12, fontFamily: 'inherit' }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                  </FloatingMenu>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="panel-content" style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-            {rightPanel === 'preview' && (
-              <div className="resume-preview-shell">
-                <TemplateComponent resume={liveResume} dark={dark} />
-              </div>
-            )}
-            {rightPanel === 'coach' && <ResumeCoachPanel resume={usableResume} dark={dark} onFocusSection={focusCoachSection} onOpenAts={() => setRightPanel('ats')} onOpenTailor={() => setRightPanel('tailor')} />}
-            {rightPanel === 'saved' && (user ? <SavedCVsPanel cvs={savedCVs} dark={dark} onLoad={handleLoadCV} onDelete={handleDeleteCV} onSave={handleSaveCV} saving={savingCV} currentResume={resume} currentForm={form} /> : <SignInPrompt textPrimary={textPrimary} textSec={textSec} onSignIn={() => router.push('/auth')} />)}
-            {rightPanel === 'tailor' && <TailorPanel resume={usableResume} dark={dark} onTailored={r => { setResume(normalizeResume(r, form)); setRightPanel('preview'); toast('Resume tailored! ✓', 'ok'); }} />}
-            {rightPanel === 'cover' && <CoverLetterPanel coverLetter={coverLetter} resume={usableResume} jobDesc={jobDesc} setJobDesc={setJobDesc} companyName={companyName} setCompanyName={setCompanyName} hiringManager={hiringMgr} setHiringManager={setHiringMgr} onGenerate={generateCoverLetter} onUseDraft={text => { setCoverLetter(text); setRightPanel('cover'); toast('Cover letter draft applied.', 'info'); }} loading={coverLoading} dark={dark} />}
-            {rightPanel === 'ats' && <ATSScorePanel resume={usableResume} dark={dark} />}
-            {rightPanel === 'linkedin' && <LinkedInPanel resume={usableResume} dark={dark} />}
-          </div>
-        </div>
-      </div>
-
-      {/* ── UPGRADE MODAL ── */}
-      {showUpgrade && (
-        <>
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 100 }} onClick={() => setShowUpgrade(false)} />
-          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 101, background: cardBg, borderRadius: 24, padding: '36px 32px', width: 420, maxWidth: '90vw', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.4)', animation: 'modalIn 0.2s ease', border: `1px solid ${cardBorder}` }}>
-            <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(29,78,216,0.12)', border: '1px solid rgba(29,78,216,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 22 }}>✦</div>
-            <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700, color: textPrimary }}>Upgrade to Pro</h2>
-            <p style={{ color: textSec, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Manual resume building and saving is always free. Unlock AI features with Pro.</p>
-            <div style={{ textAlign: 'left', background: D ? '#111827' : '#f9fafb', borderRadius: 14, padding: '16px 20px', marginBottom: 24, border: `1px solid ${cardBorder}` }}>
-              {['✦ AI-written bullet points', '✦ AI improve single bullets', '🎯 Tailor resume to any job', '✉ Cover letter generator', '⚡ ATS score analysis', '🔗 LinkedIn About writer'].map(f => (
-                <div key={f} style={{ fontSize: 13, color: textSec, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ color: '#1D4ED8' }}>✓</span> {f}
-                </div>
-              ))}
-            </div>
-            <button onClick={handleUpgrade} style={{ width: '100%', padding: '13px 0', background: '#1D4ED8', color: '#fff', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>Upgrade — $9 / month</button>
-            <button onClick={() => setShowUpgrade(false)} style={{ background: 'none', border: 'none', color: textMuted, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Maybe later</button>
-          </div>
-        </>
-      )}
-
-      {/* ── REFERRAL MODAL ── */}
-      {showReferral && (
-        <>
-          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 100 }} onClick={() => setShowReferral(false)} />
-          <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 101, background: cardBg, borderRadius: 24, padding: '36px 32px', width: 400, maxWidth: '90vw', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.4)', animation: 'modalIn 0.2s ease', border: `1px solid ${cardBorder}` }}>
-            <div style={{ fontSize: 36, marginBottom: 12 }}>🎁</div>
-            <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700, color: textPrimary }}>Refer a Friend</h2>
-            <p style={{ color: textSec, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Share NepAstra with a friend. When they sign up using your link, both of you get 1 month Pro free.</p>
-            <div style={{ background: D ? '#111827' : '#f3f4f6', borderRadius: 12, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ flex: 1, fontSize: 12, color: textSec, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{referralLink}</span>
-              <button onClick={copyReferral} style={{ flexShrink: 0, padding: '6px 14px', background: referralCopied ? '#1D4ED8' : cardBg, color: referralCopied ? '#fff' : textSec, border: `1px solid ${cardBorder}`, borderRadius: 8, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 500 }}>
-                {referralCopied ? '✓ Copied!' : 'Copy'}
+            <div style={{ padding: '12px 14px', borderTop: `1px solid ${cardBorder}`, display: 'flex', flexDirection: 'column', gap: 7, flexShrink: 0, background: cardBg }}>
+              <button onClick={() => requirePro(generateResume)} disabled={loading} style={{ width: '100%', padding: '10px 0', borderRadius: 11, border: 'none', background: loading ? '#93C5FD' : '#1D4ED8', color: '#fff', fontSize: 13, fontWeight: 500, cursor: loading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, opacity: loading ? 0.8 : 1, transition: 'background 0.15s', fontFamily: 'inherit' }}>
+                {loading ? <><Spinner light /> Generating…</> : isPro ? '✦ Enhance with AI' : '🔒 Enhance with AI (Pro)'}
+              </button>
+              <button onClick={() => setRightPanel('cover')} style={{ width: '100%', padding: '8px 0', borderRadius: 11, border: `1px solid rgba(29,78,216,0.5)`, background: 'transparent', color: '#1D4ED8', fontSize: 13, fontWeight: 500, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: 'all 0.15s', fontFamily: 'inherit' }}>
+                ✉ Cover letter tools
+              </button>
+              <button onClick={clearAll} style={{ width: '100%', padding: '7px 0', borderRadius: 11, border: `1px solid ${cardBorder}`, background: 'transparent', color: textMuted, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit' }}>
+                Clear all
               </button>
             </div>
-            <button onClick={() => setShowReferral(false)} style={{ background: 'none', border: 'none', color: textMuted, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
           </div>
-        </>
-      )}
+
+          {/* ══ RIGHT PANEL ══ */}
+          <div className="right-panel" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowX: 'visible', overflowY: 'hidden', background: bg }}>
+            <div
+              className="right-toolbar"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '8px 14px',
+                borderBottom: `1px solid ${cardBorder}`,
+                background: cardBg,
+                flexShrink: 0,
+                gap: 6,
+                flexWrap: 'wrap',
+                overflow: 'visible',
+                position: 'relative',
+                zIndex: 1000
+              }}
+            >
+              <div className="panel-tabs" role="tablist" aria-label="Resume workspace panels" style={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
+                {RIGHT_PANELS.map(p => {
+                  const locked = !isPro && p.id !== 'preview' && p.id !== 'coach' && p.id !== 'saved';
+                  const isActive = rightPanel === p.id;
+                  return (
+                    <button key={p.id} type="button" role="tab" aria-selected={isActive} aria-disabled={locked} onClick={() => locked ? setShowUpgrade(true) : setRightPanel(p.id)} className="hov-tab"
+                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: 'none', cursor: 'pointer', fontFamily: 'inherit', transition: 'all 0.15s', background: isActive ? '#1D4ED8' : 'transparent', color: isActive ? '#fff' : textSec, opacity: locked ? 0.6 : 1, position: 'relative' }}>
+                      <span style={{ fontSize: 11 }}>{locked ? '🔒' : p.icon}</span>
+                      {p.label}
+                      {/* ATS score badge on the ATS tab */}
+                      {p.id === 'ats' && !locked && (
+                        <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, background: isActive ? 'rgba(255,255,255,0.25)' : scoreColor, color: isActive ? '#fff' : '#fff', marginLeft: 2 }}>
+                          {quickScore}
+                        </span>
+                      )}
+                      {p.id === 'coach' && !locked && (
+                        <span style={{ fontSize: 9, fontWeight: 700, padding: '1px 5px', borderRadius: 99, background: isActive ? 'rgba(255,255,255,0.25)' : coachInsights.exportReady ? '#1D4ED8' : '#fbbf24', color: '#fff', marginLeft: 2 }}>
+                          {coachInsights.score}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {rightPanel === 'preview' && (
+                <div
+                  className="preview-actions"
+                  style={{
+                    display: 'flex',
+                    gap: 5,
+                    alignItems: 'center',
+
+                    position: 'relative',
+                    zIndex: 9999
+                  }}
+                >
+                  <button onClick={() => setRightPanel('coach')} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 600, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: a4FitColor, cursor: 'pointer', fontFamily: 'inherit' }}>
+                    A4 {coachInsights.a4Fit.label}
+                  </button>
+                  <div style={{ flexShrink: 0 }}>
+                    <button
+                      ref={templateButtonRef}
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={showTemplates}
+                      onClick={() => { closeExport(); setShowTemplates(o => !o); }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: textSec, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                    >
+                      Templates: {TEMPLATES.find(t => t.id === template)?.label} ▾
+                    </button>
+                    <FloatingMenu open={showTemplates} anchorRef={templateButtonRef} onClose={closeTemplates} surface={cardBg} border={cardBorder} label="Resume templates" width={216}>
+                      {TEMPLATES.map(t => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={template === t.id}
+                          onClick={() => { setTemplate(t.id); closeTemplates(); }}
+                          className="hov-row"
+                          style={{ width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: 8, fontSize: 12, display: 'flex', alignItems: 'center', gap: 9, background: template === t.id ? 'rgba(29,78,216,0.10)' : 'transparent', color: textPrimary, cursor: 'pointer', fontFamily: 'inherit', border: 'none' }}
+                        >
+                          <div style={{ width: 7, height: 7, borderRadius: '50%', background: t.color, flexShrink: 0 }} />
+                          <div style={{ minWidth: 0 }}>
+                            <p style={{ margin: 0, fontWeight: 700, fontSize: 11, color: template === t.id ? BRAND.blue : textPrimary }}>{t.label} {template === t.id ? '✓' : ''}</p>
+                            <p style={{ margin: 0, fontSize: 9, color: textMuted }}>{t.desc}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </FloatingMenu>
+                  </div>
+                  <button onClick={() => setShowPrintView(true)} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 500, borderRadius: 9, border: `1px solid ${cardBorder}`, background: subtleBg, color: textSec, cursor: 'pointer', fontFamily: 'inherit' }}>🖨</button>
+                  <div style={{ flexShrink: 0 }}>
+                    <button
+                      ref={exportButtonRef}
+                      type="button"
+                      aria-haspopup="menu"
+                      aria-expanded={exportOpen}
+                      onClick={() => { closeTemplates(); setExportOpen(o => !o); }}
+                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '5px 10px', fontSize: 12, fontWeight: 600, borderRadius: 9, border: 'none', background: BRAND.blue, color: '#fff', cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
+                    >
+                      Export ▾
+                    </button>
+                    <FloatingMenu open={exportOpen} anchorRef={exportButtonRef} onClose={closeExport} surface={cardBg} border={cardBorder} label="Export options" width={220}>
+                      {[
+                        {
+                          label: 'Download PDF',
+                          action: () => {
+                            const safeName = (liveResume.name || 'resume').replace(/\s+/g, '_');
+                            downloadPDF('resume-output', `${safeName}_resume.pdf`);
+                            closeExport();
+                          },
+                        },
+                        {
+                          label: 'Download Word (.docx)',
+                          action: () => {
+                            downloadDOCX(liveResume);
+                            closeExport();
+                          },
+                        },
+                        {
+                          label: 'Download HTML',
+                          action: () => {
+                            downloadHTML(liveResume);
+                            closeExport();
+                          },
+                        },
+                        {
+                          label: copyDone ? 'Copied!' : 'Copy as text',
+                          action: () => {
+                            handleCopy();
+                            closeExport();
+                          },
+                        },
+                        {
+                          label: 'Backup editable project',
+                          action: exportBackup,
+                        },
+                        {
+                          label: 'Import backup',
+                          action: () => {
+                            backupInputRef.current?.click();
+                            closeExport();
+                          },
+                        },
+                      ].map(item => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          role="menuitem"
+                          onClick={item.action}
+                          className="hov-row"
+                          style={{ width: '100%', textAlign: 'left', padding: '10px 12px', border: 'none', borderRadius: 8, background: 'transparent', cursor: 'pointer', color: textPrimary, fontSize: 12, fontFamily: 'inherit' }}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </FloatingMenu>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="panel-content" style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+              {rightPanel === 'preview' && (
+                <div className="resume-preview-shell">
+                  <TemplateComponent resume={liveResume} dark={dark} />
+                </div>
+              )}
+              {rightPanel === 'coach' && <ResumeCoachPanel resume={usableResume} dark={dark} onFocusSection={focusCoachSection} onOpenAts={() => setRightPanel('ats')} onOpenTailor={() => setRightPanel('tailor')} />}
+              {rightPanel === 'saved' && (user ? <SavedCVsPanel cvs={savedCVs} dark={dark} onLoad={handleLoadCV} onDelete={handleDeleteCV} onSave={handleSaveCV} saving={savingCV} currentResume={resume} currentForm={form} /> : <SignInPrompt textPrimary={textPrimary} textSec={textSec} onSignIn={() => router.push('/auth')} />)}
+              {rightPanel === 'tailor' && <TailorPanel resume={usableResume} dark={dark} onTailored={r => { setResume(normalizeResume(r, form)); setRightPanel('preview'); toast('Resume tailored! ✓', 'ok'); }} />}
+              {rightPanel === 'cover' && <CoverLetterPanel coverLetter={coverLetter} resume={usableResume} jobDesc={jobDesc} setJobDesc={setJobDesc} companyName={companyName} setCompanyName={setCompanyName} hiringManager={hiringMgr} setHiringManager={setHiringMgr} onGenerate={generateCoverLetter} onUseDraft={text => { setCoverLetter(text); setRightPanel('cover'); toast('Cover letter draft applied.', 'info'); }} loading={coverLoading} dark={dark} />}
+              {rightPanel === 'ats' && <ATSScorePanel resume={usableResume} dark={dark} />}
+              {rightPanel === 'linkedin' && <LinkedInPanel resume={usableResume} dark={dark} />}
+            </div>
+          </div>
+        </div>
+
+        {/* ── UPGRADE MODAL ── */}
+        {showUpgrade && (
+          <>
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 100 }} onClick={() => setShowUpgrade(false)} />
+            <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 101, background: cardBg, borderRadius: 24, padding: '36px 32px', width: 420, maxWidth: '90vw', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.4)', animation: 'modalIn 0.2s ease', border: `1px solid ${cardBorder}` }}>
+              <div style={{ width: 52, height: 52, borderRadius: 16, background: 'rgba(29,78,216,0.12)', border: '1px solid rgba(29,78,216,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px', fontSize: 22 }}>✦</div>
+              <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700, color: textPrimary }}>Upgrade to Pro</h2>
+              <p style={{ color: textSec, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Manual resume building and saving is always free. Unlock AI features with Pro.</p>
+              <div style={{ textAlign: 'left', background: D ? '#111827' : '#f9fafb', borderRadius: 14, padding: '16px 20px', marginBottom: 24, border: `1px solid ${cardBorder}` }}>
+                {['✦ AI-written bullet points', '✦ AI improve single bullets', '🎯 Tailor resume to any job', '✉ Cover letter generator', '⚡ ATS score analysis', '🔗 LinkedIn About writer'].map(f => (
+                  <div key={f} style={{ fontSize: 13, color: textSec, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span style={{ color: '#1D4ED8' }}>✓</span> {f}
+                  </div>
+                ))}
+              </div>
+              <button onClick={handleUpgrade} style={{ width: '100%', padding: '13px 0', background: '#1D4ED8', color: '#fff', border: 'none', borderRadius: 14, fontSize: 14, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', marginBottom: 10 }}>Upgrade — $9 / month</button>
+              <button onClick={() => setShowUpgrade(false)} style={{ background: 'none', border: 'none', color: textMuted, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Maybe later</button>
+            </div>
+          </>
+        )}
+
+        {/* ── REFERRAL MODAL ── */}
+        {showReferral && (
+          <>
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 100 }} onClick={() => setShowReferral(false)} />
+            <div style={{ position: 'fixed', top: '50%', left: '50%', transform: 'translate(-50%,-50%)', zIndex: 101, background: cardBg, borderRadius: 24, padding: '36px 32px', width: 400, maxWidth: '90vw', textAlign: 'center', boxShadow: '0 24px 60px rgba(0,0,0,0.4)', animation: 'modalIn 0.2s ease', border: `1px solid ${cardBorder}` }}>
+              <div style={{ fontSize: 36, marginBottom: 12 }}>🎁</div>
+              <h2 style={{ margin: '0 0 8px', fontSize: 20, fontWeight: 700, color: textPrimary }}>Refer a Friend</h2>
+              <p style={{ color: textSec, fontSize: 13, marginBottom: 24, lineHeight: 1.6 }}>Share NepAstra with a friend. When they sign up using your link, both of you get 1 month Pro free.</p>
+              <div style={{ background: D ? '#111827' : '#f3f4f6', borderRadius: 12, padding: '12px 16px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ flex: 1, fontSize: 12, color: textSec, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', textAlign: 'left' }}>{referralLink}</span>
+                <button onClick={copyReferral} style={{ flexShrink: 0, padding: '6px 14px', background: referralCopied ? '#1D4ED8' : cardBg, color: referralCopied ? '#fff' : textSec, border: `1px solid ${cardBorder}`, borderRadius: 8, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', fontWeight: 500 }}>
+                  {referralCopied ? '✓ Copied!' : 'Copy'}
+                </button>
+              </div>
+              <button onClick={() => setShowReferral(false)} style={{ background: 'none', border: 'none', color: textMuted, fontSize: 13, cursor: 'pointer', fontFamily: 'inherit' }}>Close</button>
+            </div>
+          </>
+        )}
     </main>
   );
 }
