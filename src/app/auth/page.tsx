@@ -1,335 +1,202 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState, type FormEvent } from 'react';
 import { FirebaseError } from 'firebase/app';
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
   GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   updateProfile,
-  sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
-import { createUserProfile } from '@/lib/userStore';
+import { ensureProfile } from '@/lib/cloud';
+import { BrandMark, Icon } from '@/components/ui/Icon';
+import { TextField } from '@/components/ui/Field';
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-function friendlyError(err: unknown): string {
-  if (!(err instanceof FirebaseError)) return 'Something went wrong. Please try again.';
-  switch (err.code) {
-    case 'auth/email-already-in-use': return 'An account with this email already exists.';
-    case 'auth/invalid-email': return 'Please enter a valid email address.';
-    case 'auth/weak-password': return 'Password must be at least 8 characters.';
+type Mode = 'signin' | 'signup' | 'reset';
+
+function message(err: unknown): string {
+  const code = err instanceof FirebaseError ? err.code : '';
+  switch (code) {
+    case 'auth/invalid-credential':
     case 'auth/wrong-password':
-    case 'auth/invalid-credential': return 'Incorrect email or password.';
-    case 'auth/user-not-found': return 'No account found with this email.';
-    case 'auth/too-many-requests': return 'Too many attempts. Please try again later.';
-    case 'auth/popup-closed-by-user': return 'Sign-in popup was closed. Please try again.';
-    default: return err.message;
+    case 'auth/user-not-found':
+      return 'Email or password is wrong.';
+    case 'auth/email-already-in-use':
+      return 'An account with this email already exists. Sign in instead.';
+    case 'auth/weak-password':
+      return 'Use at least 8 characters for the password.';
+    case 'auth/invalid-email':
+      return 'That email address doesn\'t look right.';
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Wait a few minutes and try again.';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return '';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Check your connection.';
+    default:
+      return 'Something went wrong. Try again.';
   }
 }
 
-const FEATURES = [
-  { icon: '✦', text: 'AI-written bullet points' },
-  { icon: '⚡', text: 'ATS keyword scoring' },
-  { icon: '✉', text: 'Cover letter generator' },
-  { icon: '🔗', text: 'LinkedIn bio writer' },
-  { icon: '📄', text: 'PDF & HTML export' },
-  { icon: '💾', text: 'Save unlimited CVs' },
-];
+function safeNext(value: string | null): string {
+  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
+}
 
-const BRAND_LOGO = '/nepastra-logo.jpeg';
-
-// ─────────────────────────────────────────────────────────────────────────────
-export default function AuthPage() {
-  const [tab, setTab] = useState<'signin' | 'signup'>('signin');
+function AuthForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const next = safeNext(params.get('next'));
+  const [mode, setMode] = useState<Mode>('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPass, setShowPass] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [gLoading, setGLoading] = useState(false);
+  const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [forgotMode, setForgotMode] = useState(false);
+  const [notice, setNotice] = useState('');
 
-  const router = useRouter();
-  const isLoading = loading || gLoading;
+  useEffect(() => onAuthStateChanged(auth, u => { if (u) router.replace(next); }), [router, next]);
 
-  const switchTab = (t: 'signin' | 'signup') => { setTab(t); setError(''); setSuccess(''); setForgotMode(false); };
-
-  // ── Email auth ──────────────────────────────────────────────────────────────
-  const handleEmailAuth = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setLoading(true); setError(''); setSuccess('');
+    setError('');
+    setNotice('');
+    if (mode === 'signup' && password.length < 8) { setError('Use at least 8 characters for the password.'); return; }
+    setBusy('form');
     try {
-      if (forgotMode) {
-        await sendPasswordResetEmail(auth, email);
-        setSuccess('Password reset email sent! Check your inbox.');
-        setForgotMode(false);
-        setLoading(false);
-        return;
-      }
-      if (tab === 'signin') {
-        await signInWithEmailAndPassword(auth, email, password);
+      if (mode === 'reset') {
+        await sendPasswordResetEmail(auth, email.trim());
+        setNotice('If an account exists for that email, a reset link is on its way.');
+        setMode('signin');
+      } else if (mode === 'signin') {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
       } else {
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
-        await createUserProfile(cred.user.uid, email, name.trim());
+        await ensureProfile(cred.user);
       }
-      router.push('/');
     } catch (err) {
-      setError(friendlyError(err));
+      // Don't reveal whether an email is registered on reset.
+      if (mode === 'reset') setNotice('If an account exists for that email, a reset link is on its way.');
+      else setError(message(err));
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
-  // ── Google auth ─────────────────────────────────────────────────────────────
-  const handleGoogle = async () => {
-    setGLoading(true); setError('');
+  const google = async () => {
+    setError('');
+    setBusy('google');
     try {
       const cred = await signInWithPopup(auth, new GoogleAuthProvider());
-      await createUserProfile(cred.user.uid, cred.user.email ?? '', cred.user.displayName ?? '');
-      router.push('/');
+      await ensureProfile(cred.user);
     } catch (err) {
-      setError(friendlyError(err));
+      setError(message(err));
     } finally {
-      setGLoading(false);
+      setBusy(null);
     }
   };
 
-  // ── Styles ──────────────────────────────────────────────────────────────────
-  const inp: React.CSSProperties = {
-    width: '100%', padding: '11px 14px', fontSize: 13, borderRadius: 12,
-    border: '1px solid #e5e7eb', background: '#fff', color: '#111827',
-    outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box',
-    transition: 'border-color 0.15s, box-shadow 0.15s',
-  };
+  const heading = mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create an account' : 'Reset your password';
 
   return (
-    <>
-      <style>{`
-        @keyframes spin { to { transform: rotate(360deg); } }
-        @keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
-        input:focus { border-color: #1D4ED8 !important; box-shadow: 0 0 0 3px rgba(29,78,216,0.15) !important; }
-        * { box-sizing: border-box; }
-      `}</style>
+    <div className="auth-card">
+      <Link href="/" className="btn btn-ghost btn-sm" style={{ marginBottom: 28, paddingLeft: 4 }}>
+        <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} />
+        Back to the builder
+      </Link>
+      <h1 className="panel-title" style={{ marginBottom: 6 }}>{heading}</h1>
+      <p style={{ color: 'var(--text-2)', marginBottom: 22 }}>
+        {mode === 'reset' ? 'We\'ll email you a link to choose a new password.' : 'Save resumes to your account and open them on any device. Free.'}
+      </p>
 
-      <div className="auth-shell" style={{ display: 'flex', minHeight: '100vh', fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}>
-        {/* Close button — returns to main page */}
+      {mode !== 'reset' && (
+        <>
+          <button type="button" className="btn btn-lg btn-block" onClick={google} disabled={!!busy}>
+            {busy === 'google' ? <span className="spinner" /> : (
+              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+                <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+                <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+                <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+                <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+              </svg>
+            )}
+            Continue with Google
+          </button>
+          <div className="auth-divider">or with email</div>
+        </>
+      )}
+
+      <form className="stack" onSubmit={submit} noValidate>
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {notice && <p className="form-ok" role="status">{notice}</p>}
+        {mode === 'signup' && <TextField label="Name" hint="Optional" value={name} onChange={setName} autoComplete="name" />}
+        <TextField label="Email" type="email" inputMode="email" value={email} onChange={setEmail} autoComplete="email" />
+        {mode !== 'reset' && (
+          <TextField
+            label="Password"
+            type="password"
+            value={password}
+            onChange={setPassword}
+            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            hint={mode === 'signin'
+              ? <button type="button" className="btn btn-ghost btn-sm" style={{ height: 'auto', padding: 0, color: 'var(--primary-text)' }} onClick={() => { setMode('reset'); setError(''); }}>Forgot?</button>
+              : 'At least 8 characters'}
+          />
+        )}
+        <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !email.trim() || (mode !== 'reset' && !password)}>
+          {busy === 'form' && <span className="spinner" />}
+          {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
+        </button>
+      </form>
+
+      <p style={{ marginTop: 18, fontSize: 13, color: 'var(--text-2)', textAlign: 'center' }}>
+        {mode === 'signin' ? 'New here? ' : mode === 'signup' ? 'Already have an account? ' : 'Remembered it? '}
         <button
           type="button"
-          className="auth-close"
-          onClick={() => router.push('/')}
-          aria-label="Back to app"
-          style={{
-            position: 'fixed',
-            top: 16,
-            right: 16,
-            width: 36,
-            height: 36,
-            borderRadius: '50%',
-            border: '1px solid #e5e7eb',
-            background: '#fff',
-            color: '#6b7280',
-            fontSize: 18,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 50,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-            fontFamily: 'inherit',
-            lineHeight: 1,
-          }}
-          title="Back to app"
+          className="btn btn-ghost btn-sm"
+          style={{ height: 'auto', padding: 0, color: 'var(--primary-text)', fontWeight: 600 }}
+          onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); setNotice(''); }}
         >
-          ✕
+          {mode === 'signin' ? 'Create an account' : 'Sign in'}
         </button>
-        {/* ── LEFT SIDEBAR ── */}
-        <aside className="auth-sidebar" style={{ width: 320, flexShrink: 0, background: 'linear-gradient(160deg, #172554 0%, #1E3A8A 52%, #7F1D1D 100%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '2.5rem 2rem' }}>
-          <div>
-            {/* Logo */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: '2.5rem' }}>
-              <div style={{ width: 64, height: 40, borderRadius: 10, background: '#fff', border: '1px solid rgba(255,255,255,0.42)', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, boxShadow: '0 8px 24px rgba(0,0,0,0.22)' }}>
-                <img src={BRAND_LOGO} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.24)' }} />
-              </div>
-              <span style={{ color: '#DBEAFE', fontSize: 14, fontWeight: 700 }}>
-                <span style={{ color: '#FCA5A5' }}>Nep</span><span style={{ color: '#DBEAFE' }}>Astra</span>
-              </span>
-            </div>
-
-            <h2 style={{ color: '#fff', fontSize: 22, fontWeight: 600, lineHeight: 1.4, marginBottom: 10, marginTop: 0 }}>
-              Build resumes that<br />get interviews
-            </h2>
-            <p style={{ color: '#93C5FD', fontSize: 13, lineHeight: 1.7, margin: '0 0 2rem' }}>
-              AI-powered writing, ATS scoring, cover letters, and LinkedIn bios from NepAstra in one focused workspace.
-            </p>
-
-            {/* Features */}
-            <div className="auth-sidebar-features" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {FEATURES.map(f => (
-                <div key={f.text} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <div style={{ width: 28, height: 28, borderRadius: 8, background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, flexShrink: 0 }}>{f.icon}</div>
-                  <span style={{ color: '#DBEAFE', fontSize: 13 }}>{f.text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Bottom note */}
-          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 20, marginTop: 24 }}>
-            <p style={{ color: '#93C5FD', fontSize: 12, margin: 0, lineHeight: 1.6 }}>
-              🔒 Your data is encrypted and saved securely. Free to use — Pro features unlock AI writing.
-            </p>
-          </div>
-        </aside>
-
-        {/* ── RIGHT — FORM ── */}
-        <main id="main-content" className="auth-main" style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', background: '#f9fafb' }}>
-          <div style={{ width: '100%', maxWidth: 400, animation: 'fadeUp 0.3s ease' }}>
-
-            {/* Welcome text */}
-            <div style={{ textAlign: 'center', marginBottom: 28 }}>
-              <h1 style={{ fontSize: 22, fontWeight: 700, color: '#111827', margin: '0 0 6px' }}>
-                {forgotMode ? 'Reset your password' : tab === 'signin' ? 'Welcome back' : 'Create your account'}
-              </h1>
-              <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>
-                {forgotMode ? 'Enter your email and we\'ll send a reset link'
-                  : tab === 'signin' ? 'Sign in to access your resumes'
-                    : 'Free to start — no credit card required'}
-              </p>
-            </div>
-
-            {/* Card */}
-            <div className="auth-card" style={{ background: '#fff', borderRadius: 20, border: '1px solid #f3f4f6', boxShadow: '0 4px 24px rgba(0,0,0,0.06)', padding: '1.75rem' }}>
-
-              {/* Tab switcher */}
-              {!forgotMode && (
-                <div style={{ display: 'flex', borderRadius: 12, overflow: 'hidden', border: '1px solid #e5e7eb', marginBottom: 24 }}>
-                  {(['signin', 'signup'] as const).map((t, i) => (
-                    <button key={t} type="button" onClick={() => switchTab(t)} disabled={isLoading} style={{ flex: 1, padding: '9px 0', fontSize: 13, fontWeight: 500, border: 'none', cursor: isLoading ? 'not-allowed' : 'pointer', transition: 'all 0.15s', background: tab === t ? '#1D4ED8' : 'transparent', color: tab === t ? '#fff' : '#6b7280', opacity: isLoading ? 0.6 : 1, fontFamily: 'inherit' }}>
-                      {i === 0 ? 'Sign in' : 'Create account'}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Error */}
-              {error && (
-                <div role="alert" style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', borderRadius: 10, padding: '10px 14px', fontSize: 12, marginBottom: 16, display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-                  <span style={{ flexShrink: 0, marginTop: 1 }}>⚠</span>
-                  {error}
-                </div>
-              )}
-
-              {/* Success */}
-              {success && (
-                <div role="status" style={{ background: '#F0FDF4', border: '1px solid #BBF7D0', color: '#166534', borderRadius: 10, padding: '10px 14px', fontSize: 12, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span>✓</span> {success}
-                </div>
-              )}
-
-              {/* Form */}
-              <form onSubmit={handleEmailAuth} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-                {tab === 'signup' && !forgotMode && (
-                  <div>
-                    <label htmlFor="auth-name" style={{ display: 'block', fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 6 }}>Full name</label>
-                    <input id="auth-name" type="text" placeholder="Jane Smith" value={name} onChange={e => setName(e.target.value)} disabled={isLoading} autoComplete="name" style={inp} />
-                  </div>
-                )}
-
-                <div>
-                  <label htmlFor="auth-email" style={{ display: 'block', fontSize: 12, fontWeight: 500, color: '#6b7280', marginBottom: 6 }}>Email address</label>
-                  <input id="auth-email" type="email" placeholder="you@email.com" value={email} onChange={e => setEmail(e.target.value)} disabled={isLoading} required autoComplete="email" style={inp} />
-                </div>
-
-                {!forgotMode && (
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                      <label htmlFor="auth-password" style={{ fontSize: 12, fontWeight: 500, color: '#6b7280' }}>Password</label>
-                      {tab === 'signin' && (
-                        <button type="button" onClick={() => { setForgotMode(true); setError(''); setSuccess(''); }} style={{ fontSize: 11, color: '#1D4ED8', background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: 0 }}>
-                          Forgot password?
-                        </button>
-                      )}
-                    </div>
-                    <div style={{ position: 'relative',zIndex: 9999 }}>
-                      <input type={showPass ? 'text' : 'password'} placeholder={tab === 'signin' ? '••••••••' : 'Min. 8 characters'} value={password} onChange={e => setPassword(e.target.value)} disabled={isLoading} required minLength={tab === 'signup' ? 8 : undefined} style={{ ...inp, paddingRight: 44 }} />
-                      <button type="button" onClick={() => setShowPass(s => !s)} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', fontSize: 13, padding: 0 }}>
-                        {showPass ? '🙈' : '👁'}
-                      </button>
-                    </div>
-                    {tab === 'signup' && <p style={{ fontSize: 11, color: '#9ca3af', marginTop: 4, marginBottom: 0 }}>At least 8 characters</p>}
-                  </div>
-                )}
-
-                <button type="submit" disabled={isLoading} style={{ width: '100%', padding: '11px 0', borderRadius: 12, border: 'none', background: loading ? '#93C5FD' : '#1D4ED8', color: '#fff', fontSize: 13, fontWeight: 500, cursor: isLoading ? 'not-allowed' : 'pointer', opacity: isLoading ? 0.8 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, transition: 'background 0.15s', fontFamily: 'inherit' }}>
-                  {loading ? (
-                    <><Spin light />{forgotMode ? 'Sending…' : tab === 'signin' ? 'Signing in…' : 'Creating account…'}</>
-                  ) : (
-                    forgotMode ? 'Send reset link' : tab === 'signin' ? 'Sign in' : 'Create account'
-                  )}
-                </button>
-
-                {forgotMode && (
-                  <button type="button" onClick={() => { setForgotMode(false); setError(''); setSuccess(''); }} style={{ background: 'none', border: 'none', color: '#6b7280', fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center' }}>
-                    ← Back to sign in
-                  </button>
-                )}
-              </form>
-
-              {/* Divider + Google — hidden in forgot mode */}
-              {!forgotMode && (
-                <>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0' }}>
-                    <div style={{ flex: 1, height: 1, background: '#f3f4f6' }} />
-                    <span style={{ fontSize: 12, color: '#9ca3af' }}>or continue with</span>
-                    <div style={{ flex: 1, height: 1, background: '#f3f4f6' }} />
-                  </div>
-
-                  <button type="button" onClick={handleGoogle} disabled={isLoading} style={{ width: '100%', padding: '11px 0', borderRadius: 12, border: '1px solid #e5e7eb', background: '#fff', color: '#374151', fontSize: 13, fontWeight: 500, cursor: isLoading ? 'not-allowed' : 'pointer', opacity: isLoading ? 0.6 : 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, transition: 'background 0.15s', fontFamily: 'inherit' }}>
-                    {gLoading ? <><Spin /> Connecting…</> : <><GoogleIcon /> Continue with Google</>}
-                  </button>
-                </>
-              )}
-
-              {/* Switch tab text */}
-              {!forgotMode && (
-                <p style={{ textAlign: 'center', fontSize: 12, color: '#6b7280', marginTop: 20, marginBottom: 0 }}>
-                  {tab === 'signin' ? "Don't have an account? " : 'Already have an account? '}
-                  <button type="button" onClick={() => switchTab(tab === 'signin' ? 'signup' : 'signin')} disabled={isLoading} style={{ background: 'none', border: 'none', color: '#1E3A8A', fontWeight: 600, fontSize: 12, cursor: 'pointer', padding: 0, fontFamily: 'inherit' }}>
-                    {tab === 'signin' ? 'Sign up free' : 'Sign in'}
-                  </button>
-                </p>
-              )}
-            </div>
-
-            {/* Terms */}
-            <p style={{ textAlign: 'center', fontSize: 11, color: '#9ca3af', marginTop: 16 }}>
-              By continuing you agree to our Terms of Service and Privacy Policy.
-            </p>
-          </div>
-        </main>
-      </div>
-    </>
+      </p>
+      <p className="field-help" style={{ textAlign: 'center', marginTop: 24 }}>You don&rsquo;t need an account to build or export a resume.</p>
+    </div>
   );
 }
 
-function Spin({ light }: { light?: boolean }) {
-  return <span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: '50%', border: '2px solid', borderColor: light ? 'rgba(255,255,255,0.3)' : '#e5e7eb', borderTopColor: light ? '#fff' : '#1D4ED8', animation: 'spin 0.7s linear infinite', flexShrink: 0 }} />;
-}
-
-function GoogleIcon() {
+export default function AuthPage() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden>
-      <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z" />
-      <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.615 24 12.255 24z" />
-      <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z" />
-      <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.64 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z" />
-    </svg>
+    <div className="auth">
+      <aside className="auth-aside">
+        <Link href="/" className="brand">
+          <BrandMark />
+          <span className="brand-name"><b>Nep</b><i>Astra</i><span className="brand-sub"> CV</span></span>
+        </Link>
+        <div>
+          <p className="auth-quote">A resume that sounds like you wrote it, because you did.</p>
+          <ul className="auth-points">
+            <li><Icon name="check" /><span>AI edits are checked before you see them. No invented numbers, no stock phrases.</span></li>
+            <li><Icon name="check" /><span>Every suggested change is shown side by side. Nothing is applied without your say.</span></li>
+            <li><Icon name="check" /><span>Real-text PDF and Word exports that applicant tracking systems can read.</span></li>
+          </ul>
+        </div>
+        <p className="field-help">NepAstra Technology Pvt. Ltd.</p>
+      </aside>
+      <main className="auth-main">
+        <Suspense fallback={null}>
+          <AuthForm />
+        </Suspense>
+      </main>
+    </div>
   );
 }

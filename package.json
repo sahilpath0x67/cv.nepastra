@@ -1,35 +1,29 @@
 {
-  "name": "resume-builder",
-  "version": "0.1.0",
+  "name": "nepastra-cv",
+  "version": "2.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@google/generative-ai": "^0.24.1",
-    "@types/file-saver": "^2.0.7",
-    "docx": "^9.6.1",
-    "file-saver": "^2.0.5",
-    "firebase": "^12.12.1",
-    "html2pdf.js": "^0.14.0",
-    "next": "^15.3.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "stripe": "^22.1.0"
+    "docx": "^9.5.1",
+    "firebase": "^12.4.0",
+    "next": "^15.5.6",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.2.4",
-    "@types/node": "^20.17.50",
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "autoprefixer": "^10.5.0",
-    "eslint": "^9.25.0",
-    "eslint-config-next": "^15.3.0",
-    "postcss": "^8.5.12",
-    "tailwindcss": "^4.2.4",
-    "typescript": "^5.8.3"
+    "@eslint/eslintrc": "^3.3.1",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "eslint": "^9.36.0",
+    "eslint-config-next": "^15.5.6",
+    "typescript": "^5.9.2"
   }
 }

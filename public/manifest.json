@@ -1,27 +1,16 @@
 {
-  "name": "NepAstra Resume Builder",
-  "short_name": "NepAstra",
-  "description": "Build ATS-friendly resumes, cover letters, LinkedIn summaries, and recruiter-ready CVs with NepAstra AI tools.",
+  "name": "NepAstra CV",
+  "short_name": "NepAstra CV",
+  "description": "Resume and CV builder with honest AI editing.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f9fafb",
-  "theme_color": "#1D4ED8",
-  "orientation": "portrait-primary",
+  "background_color": "#f5f4f0",
+  "theme_color": "#ffffff",
   "icons": [
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
-    },
-    {
-      "src": "/nepastra-logo.jpeg",
-      "sizes": "1600x900",
-      "type": "image/jpeg",
-      "purpose": "any"
-    }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
   "categories": ["productivity", "business"],
-  "lang": "en-US",
-  "dir": "ltr"
+  "lang": "en"
 }
