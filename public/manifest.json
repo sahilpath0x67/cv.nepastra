@@ -1,0 +1,16 @@
+{
+  "name": "NepAstra CV",
+  "short_name": "NepAstra CV",
+  "description": "Resume and CV builder with honest AI editing.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f4f0",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "categories": ["productivity", "business"],
+  "lang": "en"
+}
