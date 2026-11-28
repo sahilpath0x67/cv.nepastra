@@ -122,6 +122,24 @@ Everything except the AI tools works without an API key.
 | `npm run typecheck` | TypeScript |
 | `npm run lint` | ESLint |
 
+## Deployment
+
+The app builds as a self-contained Next.js server (`output: 'standalone'`) inside the multi-stage `Dockerfile` (Node 20 Alpine, listens on port 80).
+
+`Pipelines/azure-pipeline.yml` runs on every push to `main` or `master` in Azure DevOps:
+
+1. Builds the Docker image and pushes it to Docker Hub as `nepastra/nepastra-cv-web`, tagged with the build ID and `latest`.
+2. Connects to the VPS over SSH, points `/opt/apps/docker-compose.yml` at the new image and restarts the `nepastra-cv-web` service.
+
+Runtime secrets such as `GEMINI_API_KEY` live in the server's compose file, not in the image or the repository.
+
+To build and run the image yourself:
+
+```bash
+docker build -t nepastra-cv-web .
+docker run -p 3000:80 -e GEMINI_API_KEY=your-key nepastra-cv-web   # http://localhost:3000
+```
+
 ## Tech stack
 
 | Area | Choice |
@@ -156,6 +174,8 @@ src/
     export/                   docx, plain text, backup
     cloud.ts, firebase.ts     account storage
 docs/screenshots/             images used in this README
+Dockerfile, .dockerignore     production image (standalone Next.js server)
+Pipelines/azure-pipeline.yml  Azure DevOps: build, push to Docker Hub, deploy to the VPS
 ```
 
 ## Notes
