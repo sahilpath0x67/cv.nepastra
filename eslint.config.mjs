@@ -9,10 +9,14 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
-export default [
+const config = [
+  // `next lint` skipped these on its own; the ESLint CLI needs them listed.
+  { ignores: [".next/**", "out/**", "build/**", "next-env.d.ts"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     // Images here are user-uploaded data URLs; next/image adds nothing.
     rules: { "@next/next/no-img-element": "off" },
   },
 ];
+
+export default config;
