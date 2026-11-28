@@ -1,133 +1,55 @@
 import type { Metadata, Viewport } from 'next';
+import { EB_Garamond, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
+import { themeScript } from '@/components/ThemeToggle';
 import './globals.css';
-import ErrorBoundary from '@/components/ErrorBoundary';
+import './resume.css';
 
+const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' });
+const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-source-serif', display: 'swap' });
+const garamond = EB_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-garamond', display: 'swap' });
 
-
-const SITE_URL = (process.env.NEXT_PUBLIC_URL || 'https://nepastra.com').replace(/\/+$/, '');
-const SITE_NAME = 'NepAstra';
-const SITE_TITLE = 'NepAstra Resume Builder - AI CV Maker';
-const SITE_DESCRIPTION =
-  'Build polished, ATS-friendly resumes with NepAstra. Use AI writing, recruiter-ready templates, cover letters, LinkedIn summaries, and resume scoring.';
+const SITE_URL = (process.env.NEXT_PUBLIC_URL || 'https://cv.nepastra.com').replace(/\/+$/, '');
+const TITLE = 'NepAstra CV: free resume builder with honest AI editing';
+const DESCRIPTION =
+  'Free resume and CV builder by NepAstra. Clean ATS-friendly templates, honest review checks, and AI editing that is not allowed to invent facts or use stock phrases. Export PDF and Word.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: {
-    default: SITE_TITLE,
-    template: `%s | ${SITE_NAME}`,
-  },
-  description: SITE_DESCRIPTION,
-  applicationName: SITE_NAME,
-  category: 'productivity',
-  keywords: [
-    'free resume builder',
-    'AI resume builder',
-    'ATS resume builder',
-    'CV builder',
-    'cover letter generator',
-    'LinkedIn summary generator',
-    'resume templates',
-    'resume builder Nepal',
-    'NepAstra',
-  ],
-  authors: [{ name: SITE_NAME }],
-  creator: SITE_NAME,
-  publisher: SITE_NAME,
-  alternates: {
-    canonical: '/',
-  },
+  title: { default: TITLE, template: '%s · NepAstra CV' },
+  description: DESCRIPTION,
+  applicationName: 'NepAstra CV',
+  keywords: ['resume builder', 'CV builder', 'ATS resume', 'cover letter', 'resume Nepal', 'CV maker Nepal', 'NepAstra'],
+  alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
-    locale: 'en_US',
     url: '/',
-    siteName: SITE_NAME,
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-    images: [
-      {
-        url: '/nepastra-logo.jpeg',
-        width: 1600,
-        height: 900,
-        type: 'image/jpeg',
-        alt: 'NepAstra Technology Pvt. Ltd. logo',
-      },
-    ],
+    siteName: 'NepAstra CV',
+    title: TITLE,
+    description: DESCRIPTION,
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'NepAstra CV' }],
   },
-  twitter: {
-    card: 'summary_large_image',
-    title: SITE_TITLE,
-    description: SITE_DESCRIPTION,
-    images: ['/nepastra-logo.jpeg'],
-  },
-  robots: {
-    index: true,
-    follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      'max-video-preview': -1,
-      'max-image-preview': 'large',
-      'max-snippet': -1,
-    },
-  },
-  icons: {
-    icon: [
-      { url: '/icon.svg', type: 'image/svg+xml' },
-      { url: '/nepastra-logo.jpeg', sizes: '1600x900', type: 'image/jpeg' },
-    ],
-    apple: '/icon.svg',
-  },
+  twitter: { card: 'summary_large_image', title: TITLE, description: DESCRIPTION, images: ['/og-image.png'] },
+  icons: { icon: [{ url: '/icon.svg', type: 'image/svg+xml' }, { url: '/favicon.ico' }], apple: '/apple-touch-icon.png' },
   manifest: '/manifest.json',
 };
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#1D4ED8' },
-    { media: '(prefers-color-scheme: dark)', color: '#172554' },
-  ],
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 5,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#18191c' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const structuredData = {
-    '@context': 'https://schema.org',
-    '@type': 'WebApplication',
-    name: SITE_NAME,
-    url: SITE_URL,
-    description: SITE_DESCRIPTION,
-    applicationCategory: 'BusinessApplication',
-    operatingSystem: 'Web',
-    offers: {
-      '@type': 'Offer',
-      price: '0',
-      priceCurrency: 'USD',
-    },
-    featureList: [
-      'AI resume writing',
-      'ATS score analysis',
-      'Cover letter generation',
-      'LinkedIn summary writing',
-      'PDF, DOCX, HTML, and backup exports',
-      'Responsive resume editing and preview',
-    ],
-  };
-
   return (
-    <html lang="en" suppressHydrationWarning>
-      <body suppressHydrationWarning>
-        <a className="skip-to-main" href="#main-content">
-          Skip to main content
-        </a>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
-        />
-        <ErrorBoundary>
-          {children}
-        </ErrorBoundary>
-      </body>
+    <html lang="en" className={`${plex.variable} ${serif.variable} ${garamond.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>{children}</body>
     </html>
   );
 }

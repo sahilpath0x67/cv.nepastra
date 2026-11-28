@@ -1,337 +1,190 @@
-# AI Resume Builder — Complete Setup Guide
+<div align="center">
 
-This guide is written for someone who has never run a web app before.
-Follow every step in order and you will have the app running.
+<img src="public/icon.svg" alt="" width="72" height="72" />
 
----
+# NepAstra CV
 
-## What This App Does
+**A free resume and CV builder with honest AI editing.**<br />
+Clean templates, review checks that explain themselves, and AI that isn't allowed to invent facts.
 
-- Generates professional resumes using AI
-- Writes cover letters tailored to job descriptions
-- Scores resumes against ATS (Applicant Tracking Systems)
-- Writes LinkedIn About sections
-- Exports to PDF, HTML, and plain text
-- Has dark mode and light mode
+[**Open the app → cv.nepastra.com**](https://cv.nepastra.com)
 
----
+![Next.js](https://img.shields.io/badge/Next.js_15-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React_19-20232a?logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Firebase](https://img.shields.io/badge/Firebase-Auth_%2B_Firestore-FFCA28?logo=firebase&logoColor=black)
+![Gemini](https://img.shields.io/badge/Google_Gemini-AI-8E75B2?logo=googlegemini&logoColor=white)
 
-## What You Need Before Starting
+</div>
 
-- A computer running Windows, Mac, or Linux
-- An internet connection
-- An Anthropic API key (instructions below)
-- About 10 minutes
+![The editor with a live A4 preview](docs/screenshots/editor.png)
 
----
+## Why it's different
 
-## PART 1 — Install the Required Software
+Most resume tools hand you a made-up "ATS score" and an AI that happily invents results. NepAstra CV does neither:
 
-### Step 1: Install Node.js
+- **No fake scores.** Review findings and job matching say exactly what triggered them, and you can dismiss anything that doesn't apply.
+- **AI that can't make things up.** Every AI answer is checked for numbers and stock phrases that weren't in your input (LinkedIn drafts are also checked for invented names), repaired once, and anything left is flagged before you accept it.
+- **You stay in control.** Nothing the AI writes reaches your resume until you approve it, and every change can be undone.
+- **Works without an account or AI.** Editing, review, job matching and export all run in the browser.
 
-Node.js is the engine that runs this app. You only install it once.
+## Features
 
-1. Open your web browser and go to: https://nodejs.org
-2. Click the big green button that says "LTS" (Long Term Support)
-3. Download and run the installer
-4. Click Next through all the steps and finish the install
+- **Editor**: profile, experience, education, projects, skills, and a **More** section for certifications, languages and interests. A progress card shows which essentials are still missing and links to the next step. Autosaves to the browser; signed-in users can sync copies to their account.
+- **Five templates** (Standard, Modern, Executive, Compact, Sidebar). The first four are single-column and safest for applicant tracking systems; Sidebar uses two columns, and Review says so when it's selected. Three typefaces, three sizes, any accent colour. Live A4 preview with page-break markers that match the printed output.
+- **Export**: PDF through the browser's print engine (real, selectable text, so ATS parsers can read it), Word (.docx), plain text, and a JSON backup that can be re-imported.
+- **Review**: deterministic checks as you type, no AI and no made-up "ATS score". It covers:
+  - missing contact details
+  - weak, overlong or first-person bullets in experience and projects
+  - stock phrases
+  - dates: missing, unreadable, end before start, a whole range typed into one field, and mixed formats within a section
+  - experience and education not listed most recent first
+  - bullet openings repeated within an entry or across the resume, and the same bullet used twice
+  - incomplete entries, including ones that won't print because they have dates or details but no title, school or name
+  - page count and two-column templates
 
-To confirm it worked:
-- On Windows: press the Windows key, type "cmd", open Command Prompt
-- On Mac: press Cmd+Space, type "terminal", open Terminal
-- Type this and press Enter:
+  Findings are grouped into *Must fix*, *Worth improving* and *Tips*. Every finding says what triggered it, how to fix it, and when it's reasonable to dismiss it. Dismissals are stored per resume in the browser, not in the resume data.
+- **Job match**: paste a job ad to see its keyword coverage: which of the terms the ad repeats or names explicitly (tools, standards) also appear in the resume. Local, no AI. Each term shows why it was picked, its weight, and the resume wording it matched. Terms can be ignored, and the company name you enter is left out when the ad uses it only as a name. It is a gap-finding aid, not an ATS score or a hiring prediction. Details are in the header comment of `src/lib/resume/match.ts`.
+- **AI tools** (Gemini): rewrite bullets or the summary, edit the whole resume, tailor it to a job ad, write a cover letter, and draft LinkedIn text.
+- **LinkedIn drafts** (Letters & LinkedIn → LinkedIn): three headlines and three About sections, each with a different angle (role, skills, direction; story, concise, highlights). An optional note steers the drafts ("open to remote roles"). Each draft is editable and has a live character count against LinkedIn's limits (220 / 2,600), one-click copy, "Another version", and "Undo my edits". Drafts are saved per resume in the browser and never change the resume. There's no LinkedIn sign-in and no scraping: you copy the text and paste it into LinkedIn yourself.
 
-```
-node --version
-```
+## Screenshots
 
-You should see something like: v20.11.0
-If you see a version number, Node.js is installed correctly.
+| Review | Job match |
+| --- | --- |
+| ![Review findings grouped by severity, each with a fix and a dismiss option](docs/screenshots/review.png) | ![Keyword coverage with an explanation for a missing term](docs/screenshots/job-match.png) |
 
----
+![Design options in the dark theme](docs/screenshots/design-dark.png)
 
-## PART 2 — Set Up the App
+<p align="center">
+  <img src="docs/screenshots/mobile-editor.png" alt="Editor on a phone" width="250" />
+  &nbsp;
+  <img src="docs/screenshots/mobile-preview.png" alt="Preview on a phone" width="250" />
+  &nbsp;
+  <img src="docs/screenshots/mobile-review.png" alt="Review on a phone" width="250" />
+</p>
 
-### Step 2: Unzip the project
+## How the AI is kept honest
 
-Find the file called resume-builder.zip on your computer.
-Right-click it and choose "Extract All" (Windows) or double-click (Mac).
-You will get a folder called resume-builder.
+All AI output passes through `src/lib/guard.ts` before the user sees it:
 
-### Step 3: Open the project in Terminal
+1. Prompts forbid inventing facts and list banned stock phrases ("spearheaded", "results-driven", "leveraged", em dashes, and about 40 more).
+2. The server checks every answer for **numbers that aren't in the user's input** and for **banned phrases**. LinkedIn drafts are also checked for **names that aren't in the input** (employers, tools, places written like names), for LinkedIn's length limits, and for hashtags. If any are found, the model is sent the list of problems and asked once to fix them. Drafts are re-checked in the browser as the user edits them.
+3. Safe mechanical fixes are applied (e.g. "utilized" → "used", em dash → comma). Nothing is deleted.
+4. Anything still wrong is **flagged** in the UI. Changes with invented numbers start **unticked**.
+5. Every AI change is shown before/after in a review dialog. Nothing is written until the user applies it, and every apply can be undone.
 
-On Windows:
-1. Open the resume-builder folder
-2. Click on the address bar at the top of the folder window
-3. Type "cmd" and press Enter — this opens Command Prompt inside that folder
+The same phrase list powers the Review panel. Text the user typed in the summary, experience and project bullets, and education details gets the same scrutiny.
 
-On Mac:
-1. Open Terminal (Cmd+Space, type terminal)
-2. Type: cd (with a space after it, do not press Enter yet)
-3. Drag the resume-builder folder into the Terminal window
-4. Now press Enter
+## Accessibility
 
-You should now see the folder path in your terminal. Type this to confirm you are in the right place:
+- Full keyboard use: a skip link, tab lists with arrow keys / Home / End, menus that close on Escape or Tab, and focus moved to the new heading when you step between sections.
+- A visible focus outline on every control, including colour swatches, template cards and toggle buttons.
+- Labelled tabs and panels, help text linked to its field, and screen-reader announcements for AI work, finished steps, errors and toasts.
+- The interface's text colours meet WCAG AA contrast (4.5:1) on its page and card backgrounds, in both the light and dark themes.
+- Phone layout with a bottom navigation bar, 16px inputs (no iOS zoom on focus) and touch-sized controls.
 
-```
-dir
-```
-(Windows) or
-```
-ls
-```
-(Mac)
+## Getting started
 
-You should see files like: package.json, next.config.js, README.md, src/
+Requires Node.js 18.18 or newer.
 
-If you see these files, you are in the right place.
-
-### Step 4: Install the app's dependencies
-
-In the terminal, type this and press Enter:
-
-```
+```bash
+git clone https://github.com/sahilpath0x67/cv.nepastra.git
+cd cv.nepastra
 npm install
+cp .env.example .env.local   # then set GEMINI_API_KEY
+npm run dev                  # http://localhost:3000
 ```
 
-This downloads everything the app needs. It will take 1 to 3 minutes.
-You will see a lot of text scrolling — that is normal.
-Wait until you see your cursor again (the blinking line).
+Everything except the AI tools works without an API key.
+
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | for AI features | https://aistudio.google.com/apikey. Everything else works without it. |
+| `GEMINI_MODELS` | no | Comma-separated model list, tried in order on quota/availability errors. The built-in fallbacks are always added after it: `gemini-2.5-flash`, `gemini-flash-latest`, `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`. The older single-model `GEMINI_MODEL` is still read if `GEMINI_MODELS` isn't set. |
+| `AI_DAILY_LIMIT` | no | AI requests per IP per day (default 40). Also capped at 6 per minute. |
+| `NEXT_PUBLIC_URL` | no | Canonical site URL for metadata, sitemap, robots. |
+| `NEXT_PUBLIC_FIREBASE_*` | no | Overrides the built-in Firebase web config (`resume-ananta` project). |
+
+### Firebase
+
+- Saved resumes live in `users/{uid}.cvs`, the same place the previous version stored them, so existing saves still load (they are migrated on read).
+- Deploy the included rules so users can only touch their own document: `firebase deploy --only firestore:rules`.
+- For Google sign-in on the live domain, add it under Firebase Console → Authentication → Settings → Authorized domains.
+- The Firebase web config in `src/lib/firebase.ts` is public by design; access is controlled by `firestore.rules`.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build and server |
+| `npm run typecheck` | TypeScript |
+| `npm run lint` | ESLint |
+
+## Deployment
+
+The app builds as a self-contained Next.js server (`output: 'standalone'`) inside the multi-stage `Dockerfile` (Node 20 Alpine, listens on port 80).
+
+`Pipelines/azure-pipeline.yml` runs on every push to `main` or `master` in Azure DevOps:
+
+1. Builds the Docker image and pushes it to Docker Hub as `nepastra/nepastra-cv-web`, tagged with the build ID and `latest`.
+2. Connects to the VPS over SSH, points `/opt/apps/docker-compose.yml` at the new image and restarts the `nepastra-cv-web` service.
+
+Runtime secrets such as `GEMINI_API_KEY` live in the server's compose file, not in the image or the repository.
+
+To build and run the image yourself:
+
+```bash
+docker build -t nepastra-cv-web .
+docker run -p 3000:80 -e GEMINI_API_KEY=your-key nepastra-cv-web   # http://localhost:3000
+```
+
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Framework | Next.js 15 (App Router), React 19, TypeScript |
+| Styling | Plain CSS with design tokens (light + dark), separate print CSS for the resume |
+| Accounts and sync | Firebase Auth + Firestore |
+| AI | Google Gemini over REST, behind a server-side guard |
+| Export | Browser print engine (PDF), `docx` (Word) |
+
+## Project layout
+
+```
+src/
+  app/
+    page.tsx, layout.tsx      shell, fonts, metadata
+    globals.css               interface design tokens and components (light + dark)
+    resume.css                printable resume templates (print units, @page rules)
+    auth/page.tsx             sign in / sign up / reset
+    api/ai/*/route.ts         polish, tailor, cover-letter, linkedin
+  components/
+    Builder.tsx               workspace: state, AI calls, export, cloud sync
+    editor/Editor.tsx         left column forms, progress card, section steps
+    preview/                  ResumeDocument (pure renderer) and scaled Preview
+    panels/                   Review, Job match, Letters & LinkedIn, Saved, AI proposal dialog
+    ui/                       icons, tabs, menu, dialog, toasts, fields
+  lib/
+    guard.ts                  slop, invented-number and invented-name detection (shared client/server)
+    ai/                       API contract, AI proposals, LinkedIn draft checks and storage
+    resume/                   data model, migration, review checks, progress, date parsing, job matching
+    server/                   Gemini REST client, rate limiting, prompts and the guard loop
+    export/                   docx, plain text, backup
+    cloud.ts, firebase.ts     account storage
+docs/screenshots/             images used in this README
+Dockerfile, .dockerignore     production image (standalone Next.js server)
+Pipelines/azure-pipeline.yml  Azure DevOps: build, push to Docker Hub, deploy to the VPS
+```
+
+## Notes
+
+- Rate limiting is in memory, per server instance. For multi-instance or serverless deployments with real traffic, move it to Redis/Upstash.
+- Data from the previous version (browser storage, v1 backups, saved CVs) is migrated automatically.
 
 ---
 
-## PART 3 — Get Your API Key
-
-The app uses Claude AI to generate resumes. You need an API key for this.
-
-If you have Claude Pro (claude.ai subscription), you still need a separate API key.
-The API key is different from your claude.ai login.
-
-### Step 5: Get the API key
-
-1. Go to: https://console.anthropic.com
-2. Sign in with your Anthropic account (or create a free one)
-3. In the left sidebar, click "API Keys"
-4. Click "Create Key"
-5. Give it a name like "resume-builder"
-6. Click Create
-7. Copy the key that appears — it starts with sk-ant-
-
-IMPORTANT: This key is shown only once. Copy it now and save it somewhere safe.
-
-### Step 6: Add credits to your account
-
-The API charges a tiny amount per use (about $0.02 per resume).
-You need to add at least $5 to get started.
-
-1. In the Anthropic Console, click "Plans & Billing" in the left sidebar
-2. Click "Add credits"
-3. Add $5 or more using a credit card
-4. $5 will give you roughly 200-250 resume generations
-
----
-
-## PART 4 — Configure and Run the App
-
-### Step 7: Add your API key to the app
-
-In the resume-builder folder, find a file called: .env.local
-
-Note: On Windows, files starting with a dot might be hidden.
-To show hidden files on Windows: open File Explorer, click View, check "Hidden items"
-On Mac: press Cmd+Shift+. to show hidden files
-
-Open .env.local with any text editor (Notepad on Windows, TextEdit on Mac).
-You will see this line:
-
-```
-ANTHROPIC_API_KEY=your_api_key_here
-```
-
-Replace "your_api_key_here" with your actual key. Example:
-
-```
-ANTHROPIC_API_KEY=sk-ant-api03-xxxxxxxxxxxxxxxxxxxxxxxx
-```
-
-Save the file.
-
-IMPORTANT: Do not share this file with anyone. Do not put it on GitHub. It is already protected by .gitignore.
-
-### Step 8: Start the app
-
-In your terminal (make sure you are still in the resume-builder folder), type:
-
-```
-npm run dev
-```
-
-You will see some text appear. Wait until you see:
-
-```
-ready - started server on 0.0.0.0:3000, url: http://localhost:3000
-```
-
-or something similar mentioning port 3000.
-
-### Step 9: Open the app
-
-Open your web browser and go to:
-
-```
-http://localhost:3000
-```
-
-The app will load. You can now use it!
-
-To stop the app later: go back to the terminal and press Ctrl+C
-
----
-
-## PART 5 — How to Use the App
-
-1. Fill in the Basics tab: your name, job title, email, phone, location
-2. Fill in Experience: add your work history
-3. Fill in Education: add your degrees
-4. Fill in Skills: comma-separated list of skills
-5. Click "Generate resume with AI"
-6. Wait 5-10 seconds — your resume appears on the right
-7. Use the Export button to download as PDF or HTML
-
-Other features:
-- Cover Letter tab: enter a job description and company name, then generate a tailored cover letter
-- ATS Score tab: paste a job description to get a score and improvement tips
-- LinkedIn tab: generate a professional LinkedIn About section
-- Dark/Light mode: toggle in the top right corner
-
----
-
-## PART 6 — Editing the App's Design (UI)
-
-Want to change colors, text, layout? Here is where to look:
-
-### Main files you will edit:
-
-| File | What it controls |
-|---|---|
-| src/app/page.tsx | The whole layout, tabs, buttons, left/right panels |
-| src/components/ResumePreview.tsx | How the resume looks in the preview |
-| src/components/CoverLetterPanel.tsx | The cover letter section |
-| src/components/ATSScorePanel.tsx | The ATS score section |
-| src/components/LinkedInPanel.tsx | The LinkedIn section |
-| src/app/globals.css | Global styles |
-
-### Common changes:
-
-CHANGE THE GREEN COLOR:
-Search for "#1D9E75" or "teal-500" in any file and replace with your preferred color.
-For Tailwind colors see: https://tailwindcss.com/docs/customizing-colors
-
-CHANGE THE HEADER TEXT:
-Open src/app/page.tsx and find this line:
-```
-AI Resume Builder
-```
-Change it to whatever you want.
-
-CHANGE BUTTON TEXT:
-Search for the button text you want to change in page.tsx and edit it.
-
-ADD OR REMOVE TABS:
-In page.tsx, find the LEFT_TABS array:
-```javascript
-const LEFT_TABS = ['Basics', 'Experience', 'Education', 'Skills'];
-```
-Add or remove items as needed.
-
-### Recommended free code editor: VS Code
-Download from: https://code.visualstudio.com
-Open the resume-builder folder in VS Code to edit all files comfortably.
-
----
-
-## PART 7 — Putting the App Online (Hosting)
-
-### Option A: Vercel (Recommended — Free)
-
-Vercel is a free hosting platform made specifically for Next.js apps.
-
-1. Create a free account at: https://vercel.com
-2. Install the Vercel tool by typing in terminal:
-```
-npm install -g vercel
-```
-3. In your resume-builder folder, type:
-```
-vercel
-```
-4. Follow the prompts:
-   - Link to existing project? No
-   - What is your project name? resume-builder (or any name)
-   - In which directory is your code? ./ (just press Enter)
-   - Override settings? No
-5. When it asks about environment variables, add:
-   - Name: ANTHROPIC_API_KEY
-   - Value: your sk-ant-... key
-6. It will give you a URL like: https://resume-builder-abc.vercel.app
-7. That URL is your live app — share it with anyone!
-
-For future updates, just run "vercel" again from the folder.
-
-### Option B: Vercel website (no terminal needed)
-
-1. Put your resume-builder folder on GitHub (https://github.com)
-2. Go to https://vercel.com and sign in
-3. Click "Add New Project"
-4. Import your GitHub repository
-5. Under "Environment Variables", add ANTHROPIC_API_KEY with your key
-6. Click Deploy
-
----
-
-## Troubleshooting
-
-PROBLEM: npm install says "could not find package.json"
-SOLUTION: You are in the wrong folder. Make sure you are inside the resume-builder folder, not outside it. Run "dir" (Windows) or "ls" (Mac) and confirm you see package.json.
-
-PROBLEM: The page at localhost:3000 says "Something went wrong"
-SOLUTION: Check your .env.local file. Make sure the API key is correct with no spaces around the = sign.
-
-PROBLEM: "Your credit balance is too low"
-SOLUTION: Go to https://console.anthropic.com, click Plans & Billing, and add credits.
-
-PROBLEM: The app compiles but looks broken / blank
-SOLUTION: Try opening a different browser. Also try clearing your browser cache (Ctrl+Shift+R).
-
-PROBLEM: Port 3000 is already in use
-SOLUTION: Another app is using port 3000. Run: npm run dev -- -p 3001 and open http://localhost:3001
-
-PROBLEM: Changes to files are not showing
-SOLUTION: The app updates automatically when you save files. If not, stop the server (Ctrl+C) and run npm run dev again.
-
----
-
-## Summary Cheat Sheet
-
-Start the app:
-```
-cd resume-builder
-npm run dev
-```
-Then open: http://localhost:3000
-
-Stop the app: Ctrl+C in the terminal
-
-Deploy to internet:
-```
-vercel
-```
-
-Update a deployed app:
-```
-vercel
-```
-
----
-
-Built with Next.js 14, TypeScript, Tailwind CSS, and Anthropic Claude API.
+<div align="center">
+Built by <a href="https://github.com/sahilpath0x67">sahilpath0x67</a> for <a href="https://cv.nepastra.com">NepAstra</a>.
+</div>
