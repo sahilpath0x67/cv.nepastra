@@ -18,11 +18,14 @@
  *    and not as the first word of a line unless they head such a list.
  *  - Hyphenated and joined spellings are treated as the same term:
  *    "front-end", "front end" and "frontend" all match each other.
+ *  - Punctuation: an ellipsis ends a phrase, and a full stop with no space
+ *    before a capital ("experience.SQL") ends a sentence instead of gluing
+ *    two words. "ASP.NET" counts for ".NET"; "example.net" doesn't.
  */
 
 const STOP = new Set(`a about above after again against all also am an and any are as at be because been before being below between both but by can could did do does doing down during each etc few for from further had has have having he her here hers him his how i if in into is it its itself just me more most my no nor not now of off on once only or other our ours out over own same she should so some such than that the their theirs them then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours
 ability able across actively additional along already among apply applicant applicants applications around based benefits best bonus candidate candidates career careers closely company competitive culture daily day days deliver demonstrated desired develop drive duties eg employee employees employer employment encouraged ensure environment equal excellent exciting experience experienced extensive familiarity familiar field full get good great grow growth help high highly hiring ideal ie impact including individual job join key knowledge least level like looking make must new nice offer offers opportunities opportunity part people per plus position preferred proven qualifications qualified related relevant required requirements responsibilities responsible role salary seeking several skills solid strong success successful support team teams time tools understanding using various way well within work working world year years
-deep broad hands-on hands proficiency proficient expertise expert exposure practical advanced basic minimum must-have nice-to-have youll youre were weve youve theyll theyre dont wont cant build building use own and/or`.split(/\s+/));
+deep broad hands-on hands proficiency proficient expertise expert exposure practical advanced basic minimum must-have nice-to-have youll youre were weve youve theyll theyre dont wont cant build building use own and/or w/o w/ n/a`.split(/\s+/));
 
 /** Short terms that are real skills despite their length. */
 const SHORT_OK = new Set(['go', 'r', 'c', 'c#', 'c++', 'ai', 'ml', 'ui', 'ux', 'qa', 'bi', 'hr', 'pr', 'seo', 'sql', 'aws', 'gcp', 'api', 'css', 'php', 'ios', 'erp', 'crm', 'sap', 'etl', 'kpi', 'b2b', 'b2c', 'ci', 'cd', 'git', 'llm', 'nlp']);
@@ -65,7 +68,7 @@ const URLISH = /\b(?:https?:\/\/|www\.)\S+|\S+@\S+\.\S+/gi;
 // .NET; short slash pairs kept whole (CI/CD, A/B, UI/UX); otherwise a word with inner + # & . ' - allowed.
 const TOKEN = /\.net\b|[a-z]{1,3}\/[a-z]{1,3}(?![a-z0-9/])|[a-z0-9][a-z0-9+#&.'’-]*/gi;
 // Anything in the gap between two words that ends a phrase.
-const BREAK = /[,;:!?()[\]{}<>|"“”•·*/\\]|\.(?:\s|$)|\s[-–—]\s|[–—]|\s&\s/;
+const BREAK = /[,;:!?()[\]{}<>|"“”•·…*/\\]|\.(?:\s|$)|\s[-–—]\s|[–—]|\s&\s/;
 // A capital after these says nothing about whether the word is a name. Semicolons are left
 // out on purpose: "Docker; Kubernetes" is a list, and the capital marks a name.
 const SENTENCE = /[.!?:•·*]|(?:^|\s)[-–—]\s*$/;
@@ -117,7 +120,10 @@ function opensNameList(line: string, start: number): boolean {
 /** Splits text into phrases of tokens. Two-word terms are only formed inside one phrase. */
 function chunks(text: string): Tok[][] {
   const out: Tok[][] = [];
-  for (const line of text.replace(URLISH, ' , ').split('\n')) {
+  // A full stop with no space before a capitalised word ("experience.Strong SQL") ends a
+  // sentence; it doesn't join two words. "Node.js", "ASP.NET" and "e.g." are left alone.
+  const spaced = text.replace(URLISH, ' , ').replace(/([a-z]{2})\.([A-Z])/g, '$1. $2');
+  for (const line of spaced.split('\n')) {
     // A line in capitals ("WHAT WE OFFER") is a heading; its words aren't names.
     const heading = !/[a-z]/.test(line) && /[A-Z]{4,}/.test(line);
     let chunk: Tok[] = [];
@@ -262,6 +268,8 @@ function indexResume(text: string): Map<string, string> {
         add(keyOf(tok.parts), tok.shown.join('-'));
         add(gluedOf(tok.parts), tok.shown.join('-'));
       }
+      // ASP.NET and VB.NET are .NET experience. Case-sensitive, so a domain like example.net isn't.
+      if (tok.parts.length === 1 && /^[A-Za-z]+\.NET$/.test(tok.shown[0])) add('dotnet', tok.shown[0]);
       tok.parts.forEach((part, i) => {
         // "go-live" must not count as Go.
         const skip = AMBIGUOUS.has(part) && tok.parts.length > 1;
