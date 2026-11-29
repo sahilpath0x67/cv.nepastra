@@ -14,7 +14,7 @@ import {
   type RewriteResult,
 } from '../ai/contract';
 import { BANNED_FOR_PROMPT, checkGenerated, describeIssues, hasIssues, issueFlags, numbersIn, scrub, type TextIssues } from '../guard';
-import { checkDraft } from '../ai/linkedin';
+import { checkDraft, problemText } from '../ai/linkedin';
 import { generateJSON, type Schema } from './gemini';
 import { BadRequest, record, text } from './http';
 
@@ -58,7 +58,7 @@ export function parseResume(value: unknown): AIResumeInput {
     certifications: strs(r.certifications, 'Certification', 20, 300),
   };
   const hasContent = resume.profile.summary || resume.experience.some(e => e.bullets.length) || resume.projects.some(p => p.bullets.length);
-  if (!hasContent && !resume.profile.title) throw new BadRequest('Add a job title and some notes about your experience first.');
+  if (!hasContent && !resume.profile.title) throw new BadRequest('Add a job title and some notes about your experience first.', 'needs_content');
   return resume;
 }
 
@@ -124,11 +124,11 @@ function scopeInstruction(scope: PolishScope, resume: AIResumeInput): string {
       return 'Rewrite only the summary. Return empty lists for experience and projects.';
     case 'experience': {
       const e = resume.experience.find(x => x.id === scope.id);
-      if (!e) throw new BadRequest('That position no longer exists.');
+      if (!e) throw new BadRequest('That position no longer exists.', 'gone');
       return `Rewrite only the bullets of the experience entry with id "${scope.id}" (${e.role} at ${e.org}). Return an empty summary, only that one entry in experience, and an empty projects list.`;
     }
     case 'project': {
-      if (!resume.projects.some(x => x.id === scope.id)) throw new BadRequest('That project no longer exists.');
+      if (!resume.projects.some(x => x.id === scope.id)) throw new BadRequest('That project no longer exists.', 'gone');
       return `Rewrite only the bullets of the project with id "${scope.id}". Return an empty summary, an empty experience list, and only that project.`;
     }
   }
@@ -213,7 +213,8 @@ async function guardedRewrite(resume: AIResumeInput, scope: PolishScope, task: s
     }
   }
 
-  return { ...result, flags: toFlags(report) };
+  // Structured issues let the client word the warnings in the user's language; flags are the English fallback.
+  return { ...result, flags: toFlags(report), issues: Object.fromEntries(report.map(r => [r.key, r.issues])) };
 }
 
 export function polish(resume: AIResumeInput, scope: PolishScope) {
@@ -284,9 +285,9 @@ export async function coverLetter(req: CoverLetterRequest): Promise<CoverLetterR
       issues = nextIssues;
     }
   }
-  if (!body) throw new BadRequest('The AI could not write a letter from this resume. Add more detail and try again.');
+  if (!body) throw new BadRequest('The AI could not write a letter from this resume. Add more detail and try again.', 'no_letter');
 
-  return { body, flags: issueFlags(issues) };
+  return { body, flags: issueFlags(issues), issues };
 }
 
 /* ── LinkedIn ────────────────────────────────────────────────────────────── */
@@ -384,7 +385,7 @@ export async function linkedIn(req: LinkedInRequest): Promise<LinkedInResult> {
 
   const audit = (d: { part: LinkedInPart; text: string }) => {
     const check = checkDraft(d.part, d.text, sourceText, sourceNumbers);
-    return d.text ? check : { ...check, extra: ['It is missing.'], score: check.score + 1 };
+    return d.text ? check : { ...check, extra: [{ code: 'missing' as const }], score: check.score + 1 };
   };
 
   let drafts = collect(convo.value, wanted).map(d => ({ ...d, ...audit(d) }));
@@ -392,7 +393,7 @@ export async function linkedIn(req: LinkedInRequest): Promise<LinkedInResult> {
   if (broken.length) {
     const feedback = broken.map(d => {
       const where = `The ${d.part} with angle "${d.angle}"`;
-      return [hasIssues(d.issues) ? describeIssues([{ where, issues: d.issues }]) : '', ...d.extra.map(e => `${where}: ${e}`)].filter(Boolean).join('\n');
+      return [hasIssues(d.issues) ? describeIssues([{ where, issues: d.issues }]) : '', ...d.extra.map(e => `${where}: ${problemText(e)}`)].filter(Boolean).join('\n');
     });
     const revised = collect(
       await convo.revise(`Some drafts broke the rules:\n${feedback.join('\n')}\n\nReturn all the drafts again in the same JSON shape. Change only what is needed to fix these problems.`),
@@ -408,6 +409,6 @@ export async function linkedIn(req: LinkedInRequest): Promise<LinkedInResult> {
   const out: LinkedInDraft[] = drafts
     .filter(d => d.text)
     .map(d => ({ part: d.part, angle: d.angle, text: d.text, flags: d.flags }));
-  if (!out.length) throw new BadRequest('The AI could not write a profile from this resume. Add more detail to your experience and try again.');
+  if (!out.length) throw new BadRequest('The AI could not write a profile from this resume. Add more detail to your experience and try again.', 'no_profile');
   return { drafts: out };
 }

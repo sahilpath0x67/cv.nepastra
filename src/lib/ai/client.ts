@@ -1,8 +1,13 @@
 'use client';
 
-export class RequestError extends Error {}
+/** An AI request failed. `code` (from the server, or "network"/"failed") lets the interface show a translated message. */
+export class RequestError extends Error {
+  constructor(message: string, readonly code: string, readonly vars: Record<string, number> = {}) {
+    super(message);
+  }
+}
 
-/** POST to an AI route; throws RequestError with a human-readable message. */
+/** POST to an AI route; throws RequestError with an English message and a code. */
 export async function postAI<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
@@ -14,9 +19,11 @@ export async function postAI<T>(path: string, body: unknown, signal?: AbortSigna
     });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') throw err;
-    throw new RequestError('Could not reach the server. Check your connection.');
+    throw new RequestError('Could not reach the server. Check your connection.', 'network');
   }
-  const data = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || !data) throw new RequestError(data?.error || `Request failed (${res.status}).`);
+  const data = (await res.json().catch(() => null)) as (T & { error?: string; code?: string; n?: number }) | null;
+  if (!res.ok || !data) {
+    throw new RequestError(data?.error || `Request failed (${res.status}).`, data?.code || 'failed', { status: res.status, ...(typeof data?.n === 'number' ? { n: data.n } : {}) });
+  }
   return data;
 }

@@ -4,6 +4,7 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { doc, getDoc, runTransaction, setDoc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { auth, db } from './firebase';
+import { AppError } from './i18n/text';
 import { normalizeDoc } from './resume/model';
 import type { ResumeDoc } from './resume/types';
 
@@ -54,7 +55,7 @@ export async function upsertSaved(user: User, resume: ResumeDoc, coverLetter: st
       return;
     }
     const cvs = ((snap.data().cvs ?? []) as { id?: string }[]).filter(c => c.id !== resume.id);
-    if (cvs.length >= MAX_SAVED) throw new Error(`You can keep up to ${MAX_SAVED} saved resumes. Delete one first.`);
+    if (cvs.length >= MAX_SAVED) throw new AppError('toast.syncLimit', `You can keep up to ${MAX_SAVED} saved resumes. Delete one first.`, { n: MAX_SAVED });
     tx.update(ref, { cvs: [...cvs, entry] });
   });
 }

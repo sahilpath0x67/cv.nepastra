@@ -1,37 +1,47 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FIRST_PAGE_FLOW, MM, NEXT_PAGE_FLOW, PAGE_H, PAGE_W, pageLayout, type PageLayout } from '@/lib/resume/pages';
+import { useT } from '@/lib/i18n/I18nProvider';
 import type { ResumeDoc } from '@/lib/resume/types';
 import { ResumeDocument } from './ResumeDocument';
 
-const MM = 96 / 25.4;
-const PAGE_W = 210 * MM;
-const PAGE_H = 297 * MM;
-// Must match @page rules in resume.css: first page has no top margin, every page has 12mm bottom.
-const FIRST_PAGE_FLOW = (297 - 12) * MM;
-const NEXT_PAGE_FLOW = (297 - 24) * MM;
-const BOTTOM_PAD = 12 * MM;
+export { pageCount } from '@/lib/resume/pages';
 
-export function pageCount(contentHeight: number): number {
-  const flow = Math.max(0, contentHeight - BOTTOM_PAD);
-  if (flow <= FIRST_PAGE_FLOW + 1) return 1;
-  return 1 + Math.ceil((flow - FIRST_PAGE_FLOW - 1) / NEXT_PAGE_FLOW);
-}
+export type Zoom = 'width' | 'page' | 'actual';
 
-export function Preview({ doc, zoom, onPages }: { doc: ResumeDoc; zoom: 'fit' | 'actual'; onPages: (n: number) => void }) {
+/**
+ * Live A4 preview. Zoom "width" fills the column's width; "page" fits a whole
+ * page into the visible area (width and height), which is how page fit is
+ * judged; "actual" is 100%. `example` labels the page as sample content.
+ */
+export function Preview({ doc, zoom, onLayout, example = false }: {
+  doc: ResumeDoc;
+  zoom: Zoom;
+  onLayout?: (layout: PageLayout) => void;
+  example?: boolean;
+}) {
+  const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
   const paperRef = useRef<HTMLDivElement>(null);
-  const [avail, setAvail] = useState(PAGE_W);
+  const [avail, setAvail] = useState({ w: PAGE_W, h: PAGE_H });
   const [height, setHeight] = useState(PAGE_H);
 
   useLayoutEffect(() => {
     const wrap = wrapRef.current;
     if (!wrap) return;
-    const ro = new ResizeObserver(() => {
+    const box = wrap.parentElement;
+    const update = () => {
       const style = getComputedStyle(wrap);
-      setAvail(wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
-    });
+      const w = wrap.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      // The scroll container's visible height, minus this wrapper's own vertical padding.
+      const h = (box?.clientHeight ?? PAGE_H) - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      setAvail(a => (a.w === w && a.h === h ? a : { w, h }));
+    };
+    update();
+    const ro = new ResizeObserver(update);
     ro.observe(wrap);
+    if (box) ro.observe(box);
     return () => ro.disconnect();
   }, []);
 
@@ -47,27 +57,64 @@ export function Preview({ doc, zoom, onPages }: { doc: ResumeDoc; zoom: 'fit' | 
     return () => ro.disconnect();
   }, [doc.design.template]);
 
-  const pages = pageCount(height);
-  useEffect(() => onPages(pages), [pages, onPages]);
+  const layout = pageLayout(height);
+  const { pages, fill, lastPageLines } = layout;
+  useEffect(() => onLayout?.({ pages, fill, lastPageLines }), [pages, fill, lastPageLines, onLayout]);
 
-  const scale = zoom === 'fit' ? Math.min(1, Math.max(0.3, avail / PAGE_W)) : 1;
+  const byWidth = avail.w / PAGE_W;
+  const scale = zoom === 'actual' ? 1
+    : zoom === 'page' ? Math.min(1, Math.max(0.2, Math.min(byWidth, avail.h / PAGE_H)))
+    : Math.min(1.15, Math.max(0.3, byWidth));
   const paperH = Math.max(PAGE_H, height);
   const breaks = Array.from({ length: pages - 1 }, (_, i) => FIRST_PAGE_FLOW + i * NEXT_PAGE_FLOW);
 
   return (
-    <div ref={wrapRef} className="preview-wrap">
-      <div style={{ width: PAGE_W * scale, height: paperH * scale, margin: '0 auto' }}>
+    <div ref={wrapRef} className="preview-wrap" data-zoom={zoom}>
+      <div className="page-holder" style={{ width: PAGE_W * scale, height: paperH * scale }}>
         <div className="page-frame" style={{ width: PAGE_W, transform: `scale(${scale})` }}>
           <div ref={paperRef} className="page-paper" style={{ minHeight: PAGE_H }}>
-            <ResumeDocument doc={doc} ghost />
+            <ResumeDocument doc={doc} ghost={!example} />
             {breaks.map((y, i) => (
               <div key={i} className="page-break" style={{ top: y }} aria-hidden="true">
-                <span>Page {i + 2}</span>
+                <span>{t('preview.pageN', { n: i + 2 })}</span>
               </div>
             ))}
           </div>
         </div>
+        {example && <span className="example-tag" aria-hidden="true">Example</span>}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Small, non-interactive view of each printed page (up to three), cut at the
+ * same page breaks the preview draws. Used by the Coach's page-fit card.
+ */
+export function PageMinis({ doc, pages, width = 92 }: { doc: ResumeDoc; pages: number; width?: number }) {
+  const t = useT();
+  const scale = width / PAGE_W;
+  const shown = Math.min(pages, 3);
+  return (
+    <div className="page-minis" aria-hidden="true">
+      {Array.from({ length: shown }, (_, i) => {
+        const start = i === 0 ? 0 : FIRST_PAGE_FLOW + (i - 1) * NEXT_PAGE_FLOW;
+        const top = i === 0 ? 0 : 12 * MM;
+        const flow = i === 0 ? FIRST_PAGE_FLOW : NEXT_PAGE_FLOW;
+        return (
+          <div key={i} className="page-mini-wrap">
+            <div className="page-mini" style={{ width, height: PAGE_H * scale }}>
+              <div style={{ position: 'absolute', left: 0, top: top * scale, width, height: flow * scale, overflow: 'hidden' }}>
+                <div style={{ width: PAGE_W, transform: `scale(${scale}) translateY(${-start}px)`, transformOrigin: 'top left', pointerEvents: 'none' }}>
+                  <ResumeDocument doc={doc} />
+                </div>
+              </div>
+            </div>
+            <span className="page-mini-label">{t('preview.pageN', { n: i + 1 })}</span>
+          </div>
+        );
+      })}
+      {pages > shown && <span className="page-mini-label">{t('coach.fitCard.morePages', { n: pages - shown })}</span>}
     </div>
   );
 }

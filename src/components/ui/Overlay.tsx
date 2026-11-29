@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { useT } from '@/lib/i18n/I18nProvider';
 import { Icon, type IconName } from './Icon';
 
 /* ── Menu ─────────────────────────────────────────────────────────────────── */
@@ -82,7 +83,9 @@ export function Menu({
   );
 }
 
-export function MenuItem({ icon, children, hint, onSelect, disabled, danger }: {
+export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lang }: {
+  /** Language of the label, when it differs from the interface (the language picker). */
+  lang?: string;
   icon?: IconName;
   children: ReactNode;
   hint?: string;
@@ -91,7 +94,7 @@ export function MenuItem({ icon, children, hint, onSelect, disabled, danger }: {
   danger?: boolean;
 }) {
   return (
-    <button type="button" role="menuitem" className="menu-item" onClick={onSelect} disabled={disabled} style={danger ? { color: 'var(--danger)' } : undefined}>
+    <button type="button" role="menuitem" className="menu-item" onClick={onSelect} disabled={disabled} lang={lang} style={danger ? { color: 'var(--danger)' } : undefined}>
       {icon && <Icon name={icon} />}
       <span>{children}</span>
       {hint && <span className="menu-hint">{hint}</span>}
@@ -116,6 +119,7 @@ export function Dialog({
   footer?: ReactNode;
   small?: boolean;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
@@ -149,7 +153,7 @@ export function Dialog({
             <h2 id="dialog-title" className="dialog-title">{title}</h2>
             {subtitle && <p className="dialog-sub">{subtitle}</p>}
           </div>
-          <button type="button" data-close className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close">
+          <button type="button" data-close className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('common.close')}>
             <Icon name="x" />
           </button>
         </div>
@@ -176,6 +180,7 @@ const ToastContext = createContext<Notify>(() => {});
 export const useToast = () => useContext(ToastContext);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const [items, setItems] = useState<ToastItem[]>([]);
   const counter = useRef(0);
 
@@ -190,15 +195,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext.Provider value={notify}>
       {children}
       <div className="toasts" aria-live="polite">
-        {items.map(t => (
-          <div key={t.id} className={`toast${t.tone === 'error' ? ' error' : ''}`} role={t.tone === 'error' ? 'alert' : 'status'}>
-            <span className="toast-msg">{t.message}</span>
-            {t.action && (
-              <button type="button" onClick={() => { t.action?.run(); dismiss(t.id); }}>
-                {t.action.label}
+        {items.map(item => (
+          <div key={item.id} className={`toast${item.tone === 'error' ? ' error' : ''}`} role={item.tone === 'error' ? 'alert' : 'status'}>
+            <span className="toast-msg">{item.message}</span>
+            {item.action && (
+              <button type="button" onClick={() => { item.action?.run(); dismiss(item.id); }}>
+                {item.action.label}
               </button>
             )}
-            <button type="button" onClick={() => dismiss(t.id)} aria-label="Dismiss" style={{ textDecoration: 'none', opacity: 0.7 }}>
+            <button type="button" onClick={() => dismiss(item.id)} aria-label={t('common.dismiss')} style={{ textDecoration: 'none', opacity: 0.7 }}>
               <Icon name="x" size={14} />
             </button>
           </div>

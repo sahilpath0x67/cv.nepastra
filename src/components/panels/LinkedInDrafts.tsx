@@ -5,6 +5,8 @@ import { LINKEDIN_ANGLES, LINKEDIN_LIMITS, type LinkedInAngle, type LinkedInPart
 import { checkDraft } from '@/lib/ai/linkedin';
 import type { DraftState, LinkedInState } from '@/lib/ai/useLinkedInDrafts';
 import { numbersIn } from '@/lib/guard';
+import { useT } from '@/lib/i18n/I18nProvider';
+import { issueTexts, problemTexts } from '@/lib/i18n/text';
 import { TextField } from '../ui/Field';
 import { Icon } from '../ui/Icon';
 import { useToast } from '../ui/Overlay';
@@ -12,12 +14,7 @@ import { useToast } from '../ui/Overlay';
 export type DraftTarget = { part: LinkedInPart; angle: LinkedInAngle };
 
 const NOTE_MAX = 300;
-const fmt = (n: number) => n.toLocaleString('en');
-
-const SECTIONS: Record<LinkedInPart, { title: string; help: string; rows: number }> = {
-  headline: { title: 'Headlines', help: `LinkedIn allows ${fmt(LINKEDIN_LIMITS.headline)} characters. The headline shows next to your name in search and comments.`, rows: 3 },
-  about: { title: 'About', help: `LinkedIn allows ${fmt(LINKEDIN_LIMITS.about)} characters. Only the opening lines show before "see more", so lead with what matters most.`, rows: 10 },
-};
+const ROWS: Record<LinkedInPart, number> = { headline: 3, about: 10 };
 
 /** Clipboard API first; falls back to a hidden textarea where it is unavailable (older mobile browsers, plain http). */
 async function copyToClipboard(text: string): Promise<boolean> {
@@ -52,18 +49,20 @@ function DraftCard({ d, source, sourceNumbers, busy, disabled, onEdit, onReset, 
   onReset: () => void;
   onAnother: () => void;
 }) {
+  const t = useT();
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  const angle = LINKEDIN_ANGLES[d.part].find(a => a.id === d.angle)!;
+  const angleLabel = t(`linkedin.angles.${d.angle}.label`);
   const limit = LINKEDIN_LIMITS[d.part];
   const length = d.text.length;
   const over = length > limit;
   const edited = d.text !== d.original;
-  // Re-checked on every edit with the same rules the server used.
-  const { flags } = useMemo(() => checkDraft(d.part, d.text, source, sourceNumbers, d.original), [d.part, d.text, d.original, source, sourceNumbers]);
+  // Re-checked on every edit with the same rules the server used, then worded in the interface language.
+  const check = useMemo(() => checkDraft(d.part, d.text, source, sourceNumbers, d.original), [d.part, d.text, d.original, source, sourceNumbers]);
+  const flags = [...issueTexts(t, check.issues), ...problemTexts(t, check.extra)];
   const countId = `count-${d.part}-${d.angle}`;
 
   const copy = async () => {
@@ -71,29 +70,30 @@ function DraftCard({ d, source, sourceNumbers, busy, disabled, onEdit, onReset, 
       setCopied(true);
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2000);
-      toast(`${d.part === 'headline' ? 'Headline' : 'About section'} copied.${over ? ' It is over LinkedIn’s limit, so trim it before pasting.' : ''}`);
+      const done = t(d.part === 'headline' ? 'linkedin.copiedHeadline' : 'linkedin.copiedAbout');
+      toast(over ? `${done} ${t('linkedin.overLimit')}` : done);
     } else {
-      toast('Copy failed. Select the text and copy it manually.', { tone: 'error' });
+      toast(t('common.copyFailed'), { tone: 'error' });
     }
   };
 
   return (
     <div className={`card draft${busy ? ' draft-busy' : ''}`} aria-busy={busy}>
       <div className="row draft-head">
-        <p className="card-title" style={{ margin: 0 }}>{angle.label}</p>
-        {edited && <span className="chip" style={{ height: 20, fontSize: 11 }}>Edited</span>}
+        <p className="card-title" style={{ margin: 0 }}>{angleLabel}</p>
+        {edited && <span className="chip" style={{ height: 20, fontSize: 11 }}>{t('linkedin.edited')}</span>}
         <span className="spacer" />
         <span id={countId} className={`field-hint${over ? ' count-over' : ''}`}>
-          {fmt(length)} / {fmt(limit)}{over ? ` (${fmt(length - limit)} over)` : ''}
+          {t.num(length)} / {t.num(limit)}{over ? ` (${t('linkedin.over', { n: length - limit })})` : ''}
         </span>
       </div>
-      <p className="field-help" style={{ marginBottom: 8 }}>{angle.hint}</p>
+      <p className="field-help" style={{ marginBottom: 8 }}>{t(`linkedin.angles.${d.angle}.hint`)}</p>
       <textarea
         className="textarea draft-edit"
         value={d.text}
-        rows={SECTIONS[d.part].rows}
+        rows={ROWS[d.part]}
         onChange={e => onEdit(e.target.value)}
-        aria-label={`${angle.label} ${d.part === 'headline' ? 'headline' : 'About section'}`}
+        aria-label={t(d.part === 'headline' ? 'linkedin.headlineAria' : 'linkedin.aboutAria', { angle: angleLabel })}
         aria-describedby={countId}
         aria-invalid={over || undefined}
         readOnly={busy}
@@ -106,16 +106,16 @@ function DraftCard({ d, source, sourceNumbers, busy, disabled, onEdit, onReset, 
       <div className="row draft-actions">
         <button type="button" className="btn btn-sm btn-primary" onClick={copy} disabled={!d.text.trim()}>
           <Icon name={copied ? 'check' : 'copy'} size={14} />
-          {copied ? 'Copied' : 'Copy'}
+          {t(copied ? 'common.copied' : 'common.copy')}
         </button>
         <button type="button" className="btn btn-sm" onClick={onAnother} disabled={disabled}>
           {busy ? <span className="spinner" /> : <Icon name="refresh" size={14} />}
-          {busy ? 'Writing' : 'Another version'}
+          {t(busy ? 'linkedin.writing' : 'linkedin.another')}
         </button>
         {edited && (
           <button type="button" className="btn btn-sm btn-ghost" onClick={onReset} disabled={busy}>
             <Icon name="undo" size={14} />
-            Undo my edits
+            {t('linkedin.undoEdits')}
           </button>
         )}
       </div>
@@ -135,6 +135,7 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
   onWrite: (target?: DraftTarget) => void;
   onDismissError: () => void;
 }) {
+  const t = useT();
   const note = state.note;
   const source = `${resumeSource}\n${note.trim()}`;
   const sourceNumbers = useMemo(() => numbersIn(source), [source]);
@@ -142,30 +143,30 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
   const noteTooLong = note.length > NOTE_MAX;
   const has = state.drafts.length > 0;
   const total = LINKEDIN_ANGLES.headline.length + LINKEDIN_ANGLES.about.length;
+  const sections: Record<LinkedInPart, { title: string; help: string }> = {
+    headline: { title: t('linkedin.headlines'), help: t('linkedin.headlinesHelp', { max: LINKEDIN_LIMITS.headline }) },
+    about: { title: t('linkedin.about'), help: t('linkedin.aboutHelp', { max: LINKEDIN_LIMITS.about }) },
+  };
 
   return (
     <>
-      <p className="panel-lead">
-        Headline and About drafts in your own voice, written only from your resume. Each takes a different angle. Edit any of them, ask for another version, and copy the one you like. Nothing here changes your resume or posts to LinkedIn.
-      </p>
+      <p className="panel-lead">{t('linkedin.lead')}</p>
 
       <div className="card stack">
         <TextField
-          label="Anything to steer it?"
-          hint={`Optional · ${note.length}/${NOTE_MAX}`}
+          label={t('linkedin.note')}
+          hint={t('linkedin.noteHint', { n: note.length, max: NOTE_MAX })}
           value={note}
           onChange={onNote}
-          placeholder="e.g. Looking for remote backend roles in payments"
-          help={noteTooLong
-            ? <span style={{ color: 'var(--danger)' }}>Shorten the note to {NOTE_MAX} characters.</span>
-            : 'Treated as your own words, like the resume. It can set direction; the AI still won’t add employers, skills or results.'}
+          placeholder={t('linkedin.notePlaceholder')}
+          help={noteTooLong ? <span style={{ color: 'var(--danger)' }}>{t('linkedin.noteTooLong', { max: NOTE_MAX })}</span> : t('linkedin.noteHelp')}
         />
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          <span className="field-help">{has ? 'Writing again replaces every draft. You can restore the previous ones afterwards.' : `Writes ${LINKEDIN_ANGLES.headline.length} headlines and ${LINKEDIN_ANGLES.about.length} About drafts.`}</span>
+          {has && <span className="field-help">{t('linkedin.replaceHint')}</span>}
           <span className="spacer" />
           <button type="button" className="btn btn-primary" onClick={() => onWrite()} disabled={!!aiBusy || noteTooLong}>
             {writingAll ? <span className="spinner" /> : <Icon name="pen" />}
-            {writingAll ? 'Writing' : has ? 'Write all again' : 'Write drafts'}
+            {t(writingAll ? 'linkedin.writing' : has ? 'linkedin.writeAgain' : 'linkedin.write')}
           </button>
         </div>
       </div>
@@ -174,14 +175,13 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
         <div className="flag" role="alert" style={{ marginTop: 12, flexWrap: 'wrap' }}>
           <Icon name="alert" size={16} style={{ flexShrink: 0, marginTop: 1 }} />
           <span style={{ flex: 1, minWidth: 180 }}>
-            {error.target ? 'Couldn’t write another version. ' : 'Couldn’t write the drafts. '}
-            {error.message}{has ? ' Your current drafts are unchanged.' : ''}
+            {t(error.target ? 'linkedin.errorOne' : 'linkedin.errorAll')} {error.message}{has ? ` ${t('linkedin.keptDrafts')}` : ''}
           </span>
           <span className="row" style={{ gap: 4 }}>
             <button type="button" className="btn btn-sm" onClick={() => onWrite(error.target)} disabled={!!aiBusy || noteTooLong}>
-              <Icon name="refresh" size={14} />Try again
+              <Icon name="refresh" size={14} />{t('common.tryAgain')}
             </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={onDismissError} aria-label="Dismiss error"><Icon name="x" size={14} /></button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onDismissError} aria-label={t('linkedin.dismissError')}><Icon name="x" size={14} /></button>
           </span>
         </div>
       )}
@@ -192,13 +192,13 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
             {writingAll ? (
               <>
                 <span className="spinner" style={{ display: 'block', margin: '0 auto 10px' }} />
-                <h3>Writing {total} drafts</h3>
-                <p>Each one is checked for numbers, names and stock phrases that aren&rsquo;t from your resume, and repaired once if needed.</p>
+                <h3>{t.n('linkedin.writingAll', total)}</h3>
+                <p>{t('linkedin.writingBody')}</p>
               </>
             ) : (
               <>
-                <h3>Nothing written yet</h3>
-                <p>Works best once your experience section has real bullets.</p>
+                <h3>{t('linkedin.emptyTitle')}</h3>
+                <p>{t('linkedin.emptyBody')}</p>
               </>
             )}
           </div>
@@ -209,9 +209,9 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
         const drafts = state.drafts.filter(d => d.part === part);
         if (!drafts.length) return null;
         return (
-          <section key={part} className="draft-section" aria-label={SECTIONS[part].title}>
-            <h2 className="field-label" style={{ fontSize: 13 }}>{SECTIONS[part].title}</h2>
-            <p className="field-help" style={{ marginBottom: 8 }}>{SECTIONS[part].help}</p>
+          <section key={part} className="draft-section" aria-label={sections[part].title}>
+            <h2 className="field-label" style={{ fontSize: 13.5 }}>{sections[part].title}</h2>
+            <p className="field-help" style={{ marginBottom: 8 }}>{sections[part].help}</p>
             {drafts.map(d => {
               const target = { part: d.part, angle: d.angle };
               const busy = writingAll || aiBusy === `linkedin:${d.part}:${d.angle}`;

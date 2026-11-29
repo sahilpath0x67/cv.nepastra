@@ -1,3 +1,4 @@
+import type { TextIssues } from '../guard';
 import type { AIResumeInput } from '../resume/model';
 
 /** Shapes shared by the API routes and the client. */
@@ -24,6 +25,8 @@ export interface RewriteResult {
   flags: FlagMap;
   /** Only from tailoring: job requirements the resume does not show. */
   missingKeywords?: string[];
+  /** The same problems as `flags`, structured, keyed like `flags`. */
+  issues?: Record<string, TextIssues>;
 }
 
 export type LetterTone = 'direct' | 'warm' | 'brief';
@@ -39,6 +42,7 @@ export interface CoverLetterRequest {
 export interface CoverLetterResult {
   body: string;
   flags: string[];
+  issues?: TextIssues;
 }
 
 /* ── LinkedIn drafts ─────────────────────────────────────────────────────── */
@@ -48,7 +52,10 @@ export type HeadlineAngle = 'role' | 'skills' | 'direction';
 export type AboutAngle = 'story' | 'concise' | 'highlights';
 export type LinkedInAngle = HeadlineAngle | AboutAngle;
 
-/** Each draft takes a different angle, so the user gets real alternatives, not three wordings of one sentence. */
+/**
+ * Each draft takes a different angle, so the user gets real alternatives, not three wordings of one sentence.
+ * Labels and hints here are for the model's prompt; the interface shows translated ones (linkedin.angles.*).
+ */
 export const LINKEDIN_ANGLES: Record<LinkedInPart, { id: LinkedInAngle; label: string; hint: string }[]> = {
   headline: [
     { id: 'role', label: 'Role and focus', hint: 'Your title and the two or three things you work on.' },

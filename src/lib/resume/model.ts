@@ -14,13 +14,35 @@ export function uid(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export const TEMPLATES: { id: TemplateId; label: string; note: string; atsSafe: boolean }[] = [
-  { id: 'standard', label: 'Standard', note: 'Single column, plain headings. Safest for applicant tracking systems.', atsSafe: true },
-  { id: 'modern', label: 'Modern', note: 'Single column with accent colour and a larger name.', atsSafe: true },
-  { id: 'executive', label: 'Executive', note: 'Centred header, ruled sections, more formal.', atsSafe: true },
-  { id: 'compact', label: 'Compact', note: 'Tighter spacing to fit more on one page.', atsSafe: true },
-  { id: 'sidebar', label: 'Sidebar', note: 'Two columns with optional photo. Some ATS parsers read columns out of order.', atsSafe: false },
+export type TemplateGroup = 'traditional' | 'modern' | 'technical' | 'early' | 'creative';
+
+export interface TemplateInfo {
+  id: TemplateId;
+  /** Gallery grouping by use. Names and descriptions live in the translations (templates.<id>). */
+  group: TemplateGroup;
+  /**
+   * True when everything reads in one column, in order. Some job sites parse
+   * uploads with software that can scramble columns; this says nothing about ranking.
+   */
+  atsSafe: boolean;
+  /** Prints the profile photo. */
+  photo?: boolean;
+}
+
+export const TEMPLATES: TemplateInfo[] = [
+  { id: 'standard', group: 'traditional', atsSafe: true },
+  { id: 'executive', group: 'traditional', atsSafe: true },
+  { id: 'modern', group: 'modern', atsSafe: true },
+  { id: 'banner', group: 'modern', atsSafe: true },
+  { id: 'technical', group: 'technical', atsSafe: true },
+  { id: 'compact', group: 'technical', atsSafe: true },
+  { id: 'graduate', group: 'early', atsSafe: true },
+  { id: 'photo', group: 'creative', atsSafe: true, photo: true },
+  { id: 'timeline', group: 'creative', atsSafe: false },
+  { id: 'sidebar', group: 'creative', atsSafe: false, photo: true },
 ];
+
+export const TEMPLATE_GROUPS: TemplateGroup[] = ['traditional', 'modern', 'technical', 'early', 'creative'];
 
 export const FONTS: { id: FontId; label: string }[] = [
   { id: 'serif', label: 'Source Serif' },
