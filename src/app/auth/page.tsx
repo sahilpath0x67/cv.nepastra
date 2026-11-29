@@ -15,35 +15,37 @@ import {
 } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { ensureProfile } from '@/lib/cloud';
+import type { Translator } from '@/lib/i18n/core';
+import { useT } from '@/lib/i18n/I18nProvider';
 import { BrandMark, Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/Field';
 
 type Mode = 'signin' | 'signup' | 'reset';
 
-function message(err: unknown): string {
+function message(t: Translator, err: unknown): string {
   const code = err instanceof FirebaseError ? err.code : '';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
-      return 'Email or password is wrong.';
+      return t('auth.errors.credentials');
     case 'auth/email-already-in-use':
-      return 'An account with this email already exists. Sign in instead.';
+      return t('auth.errors.inUse');
     case 'auth/weak-password':
-      return 'Use at least 8 characters for the password.';
+      return t('auth.errors.weak');
     case 'auth/invalid-email':
-      return 'That email address doesn\'t look right.';
+      return t('auth.errors.badEmail');
     case 'auth/too-many-requests':
-      return 'Too many attempts. Wait a few minutes and try again.';
+      return t('auth.errors.tooMany');
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
       return '';
     case 'auth/popup-blocked':
-      return 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.';
+      return t('auth.errors.popupBlocked');
     case 'auth/network-request-failed':
-      return 'Network error. Check your connection.';
+      return t('auth.errors.network');
     default:
-      return 'Something went wrong. Try again.';
+      return t('auth.errors.other');
   }
 }
 
@@ -52,6 +54,7 @@ function safeNext(value: string | null): string {
 }
 
 function AuthForm() {
+  const t = useT();
   const router = useRouter();
   const params = useSearchParams();
   const next = safeNext(params.get('next'));
@@ -69,12 +72,12 @@ function AuthForm() {
     e.preventDefault();
     setError('');
     setNotice('');
-    if (mode === 'signup' && password.length < 8) { setError('Use at least 8 characters for the password.'); return; }
+    if (mode === 'signup' && password.length < 8) { setError(t('auth.errors.weak')); return; }
     setBusy('form');
     try {
       if (mode === 'reset') {
         await sendPasswordResetEmail(auth, email.trim());
-        setNotice('If an account exists for that email, a reset link is on its way.');
+        setNotice(t('auth.resetSent'));
         setMode('signin');
       } else if (mode === 'signin') {
         await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -85,8 +88,8 @@ function AuthForm() {
       }
     } catch (err) {
       // Don't reveal whether an email is registered on reset.
-      if (mode === 'reset') setNotice('If an account exists for that email, a reset link is on its way.');
-      else setError(message(err));
+      if (mode === 'reset') setNotice(t('auth.resetSent'));
+      else setError(message(t, err));
     } finally {
       setBusy(null);
     }
@@ -99,24 +102,22 @@ function AuthForm() {
       const cred = await signInWithPopup(auth, new GoogleAuthProvider());
       await ensureProfile(cred.user);
     } catch (err) {
-      setError(message(err));
+      setError(message(t, err));
     } finally {
       setBusy(null);
     }
   };
 
-  const heading = mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create an account' : 'Reset your password';
+  const heading = t(mode === 'signin' ? 'auth.signIn' : mode === 'signup' ? 'auth.signUp' : 'auth.reset');
 
   return (
     <div className="auth-card">
       <Link href="/" className="btn btn-ghost btn-sm" style={{ marginBottom: 28, paddingLeft: 4 }}>
         <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} />
-        Back to the builder
+        {t('auth.back')}
       </Link>
       <h1 className="panel-title" style={{ marginBottom: 6 }}>{heading}</h1>
-      <p style={{ color: 'var(--text-2)', marginBottom: 22 }}>
-        {mode === 'reset' ? 'We\'ll email you a link to choose a new password.' : 'Save resumes to your account and open them on any device. Free.'}
-      </p>
+      <p style={{ color: 'var(--text-2)', marginBottom: 22 }}>{t(mode === 'reset' ? 'auth.leadReset' : 'auth.lead')}</p>
 
       {mode !== 'reset' && (
         <>
@@ -129,52 +130,53 @@ function AuthForm() {
                 <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
               </svg>
             )}
-            Continue with Google
+            {t('auth.google')}
           </button>
-          <div className="auth-divider">or with email</div>
+          <div className="auth-divider">{t('auth.or')}</div>
         </>
       )}
 
       <form className="stack" onSubmit={submit} noValidate>
         {error && <p className="form-error" role="alert">{error}</p>}
         {notice && <p className="form-ok" role="status">{notice}</p>}
-        {mode === 'signup' && <TextField label="Name" hint="Optional" value={name} onChange={setName} autoComplete="name" />}
-        <TextField label="Email" type="email" inputMode="email" value={email} onChange={setEmail} autoComplete="email" />
+        {mode === 'signup' && <TextField label={t('auth.name')} hint={t('common.optional')} value={name} onChange={setName} autoComplete="name" />}
+        <TextField label={t('auth.email')} type="email" inputMode="email" value={email} onChange={setEmail} autoComplete="email" />
         {mode !== 'reset' && (
           <TextField
-            label="Password"
+            label={t('auth.password')}
             type="password"
             value={password}
             onChange={setPassword}
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             hint={mode === 'signin'
-              ? <button type="button" className="btn btn-ghost btn-sm" style={{ height: 'auto', padding: 0, color: 'var(--primary-text)' }} onClick={() => { setMode('reset'); setError(''); }}>Forgot?</button>
-              : 'At least 8 characters'}
+              ? <button type="button" className="btn btn-ghost btn-sm" style={{ height: 'auto', padding: 0, color: 'var(--primary-text)' }} onClick={() => { setMode('reset'); setError(''); }}>{t('auth.forgot')}</button>
+              : t('auth.minLength')}
           />
         )}
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={!!busy || !email.trim() || (mode !== 'reset' && !password)}>
           {busy === 'form' && <span className="spinner" />}
-          {mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
+          {t(mode === 'signin' ? 'auth.submitSignIn' : mode === 'signup' ? 'auth.submitSignUp' : 'auth.submitReset')}
         </button>
       </form>
 
       <p style={{ marginTop: 18, fontSize: 13, color: 'var(--text-2)', textAlign: 'center' }}>
-        {mode === 'signin' ? 'New here? ' : mode === 'signup' ? 'Already have an account? ' : 'Remembered it? '}
+        {t(mode === 'signin' ? 'auth.newHere' : mode === 'signup' ? 'auth.haveAccount' : 'auth.remembered')}{' '}
         <button
           type="button"
           className="btn btn-ghost btn-sm"
           style={{ height: 'auto', padding: 0, color: 'var(--primary-text)', fontWeight: 600 }}
           onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setError(''); setNotice(''); }}
         >
-          {mode === 'signin' ? 'Create an account' : 'Sign in'}
+          {t(mode === 'signin' ? 'auth.signUp' : 'auth.signIn')}
         </button>
       </p>
-      <p className="field-help" style={{ textAlign: 'center', marginTop: 24 }}>You don&rsquo;t need an account to build or export a resume.</p>
+      <p className="field-help" style={{ textAlign: 'center', marginTop: 24 }}>{t('auth.noAccountNeeded')}</p>
     </div>
   );
 }
 
 export default function AuthPage() {
+  const t = useT();
   return (
     <div className="auth">
       <aside className="auth-aside">
@@ -183,11 +185,9 @@ export default function AuthPage() {
           <span className="brand-name"><b>Nep</b><i>Astra</i><span className="brand-sub"> CV</span></span>
         </Link>
         <div>
-          <p className="auth-quote">A resume that sounds like you wrote it, because you did.</p>
+          <p className="auth-quote">{t('auth.quote')}</p>
           <ul className="auth-points">
-            <li><Icon name="check" /><span>AI edits are checked before you see them. No invented numbers, no stock phrases.</span></li>
-            <li><Icon name="check" /><span>Every suggested change is shown side by side. Nothing is applied without your say.</span></li>
-            <li><Icon name="check" /><span>Real-text PDF and Word exports that applicant tracking systems can read.</span></li>
+            {t.list('auth.points').map(point => <li key={point}><Icon name="check" /><span>{point}</span></li>)}
           </ul>
         </div>
         <p className="field-help">NepAstra Technology Pvt. Ltd.</p>

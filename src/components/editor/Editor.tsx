@@ -2,157 +2,255 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { PolishScope } from '@/lib/ai/contract';
+import { useT } from '@/lib/i18n/I18nProvider';
+import { errorText } from '@/lib/i18n/text';
 import { readPhoto } from '@/lib/image';
-import { ACCENTS, FONTS, SIZES, TEMPLATES, lines, period, sampleDoc } from '@/lib/resume/model';
-import { resumeProgress, type Progress } from '@/lib/resume/progress';
+import type { CoachAction, CoachGo } from '@/lib/resume/coach';
+import { ACCENTS, FONTS, SIZES, TEMPLATE_GROUPS, TEMPLATES, isBlank, lines, period, sampleDoc } from '@/lib/resume/model';
+import { resumeProgress, type Progress, type SectionProgress } from '@/lib/resume/progress';
 import type { Section } from '@/lib/resume/review';
 import type { EntryKind } from '@/lib/resume/types';
 import type { Workspace } from '@/lib/resume/useWorkspace';
 import { Thumbnail } from '../preview/Preview';
 import { AreaField, TextField } from '../ui/Field';
-import { Icon } from '../ui/Icon';
+import { Icon, type IconName } from '../ui/Icon';
 import { useToast } from '../ui/Overlay';
-import { TabList, tabPanelProps } from '../ui/Tabs';
+import { reveal } from '../ui/reveal';
 
-export const EDITOR_SECTIONS: { id: Section; label: string }[] = [
-  { id: 'profile', label: 'Profile' },
-  { id: 'experience', label: 'Experience' },
-  { id: 'education', label: 'Education' },
-  { id: 'projects', label: 'Projects' },
-  { id: 'skills', label: 'Skills' },
-  { id: 'more', label: 'More' },
-  { id: 'design', label: 'Design' },
+export const EDITOR_SECTIONS: { id: Section; icon: IconName }[] = [
+  { id: 'profile', icon: 'user' },
+  { id: 'experience', icon: 'briefcase' },
+  { id: 'education', icon: 'cap' },
+  { id: 'projects', icon: 'box' },
+  { id: 'skills', icon: 'tag' },
+  { id: 'more', icon: 'award' },
+  { id: 'design', icon: 'palette' },
 ];
+
+type Counts = Partial<Record<Section, { n: number; level: 'danger' | 'warn' }>>;
 
 export interface EditorProps {
   ws: Workspace;
   section: Section;
   onSection: (s: Section) => void;
-  /** Entry to open and scroll to (set by Review). */
+  /** Entry to open and scroll to, or "field:<name>" to focus (set by Coach and Review). */
   focus: { id: string; nonce: number } | null;
-  counts: Partial<Record<Section, { n: number; level: 'danger' | 'warn' }>>;
+  counts: Counts;
   aiBusy: string | null;
   onAI: (scope: PolishScope) => void;
   onImport: () => void;
   /** Opens the Review panel (end of the section flow). */
   onOpenReview: () => void;
+  /** Per-section status, shown in the section rail. */
+  sections: SectionProgress[];
+  /** The Coach's next best action, shown in the next-step card. */
+  next?: CoachAction;
+  onCoachGo: (go: CoachGo) => void;
+  onOpenCoach: () => void;
 }
 
-export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, onImport, onOpenReview }: EditorProps) {
+/**
+ * Renders two grid children: the section rail and the editor column. On
+ * desktop the rail is a vertical list; on phones it becomes a chip strip
+ * above the form (see .rail in globals.css).
+ */
+export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, onImport, onOpenReview, sections, next, onCoachGo, onOpenCoach }: EditorProps) {
+  const t = useT();
   const bodyRef = useRef<HTMLDivElement>(null);
-  const progress = resumeProgress(ws.doc);
+  const progress = resumeProgress(ws.doc, t);
 
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
   }, [section]);
 
+  // Coach and Review can point at one input ("field:email"): scroll to it and put the cursor there.
+  useEffect(() => {
+    if (!focus?.id.startsWith('field:')) return;
+    const name = focus.id.slice('field:'.length);
+    const frame = requestAnimationFrame(() => {
+      const el = bodyRef.current?.querySelector<HTMLElement>(`[data-field="${CSS.escape(name)}"]`);
+      if (!el) return;
+      reveal(el, 'center');
+      el.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
+
   /** Section change from a button inside the panel: move focus to the new heading so keyboard and screen-reader users land at the top. */
   const goTo = (s: Section) => {
     onSection(s);
-    requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLElement>('h2')?.focus());
+    requestAnimationFrame(() => bodyRef.current?.querySelector<HTMLElement>('.section-title')?.focus());
   };
 
   return (
-    <section className="editor" aria-label="Resume editor">
-      <TabList
-        idPrefix="editor"
-        label="Resume sections"
-        selected={section}
-        onSelect={onSection}
-        items={EDITOR_SECTIONS.map(s => {
-          const c = counts[s.id];
-          return {
-            id: s.id,
-            label: s.label,
-            badge: c && c.n > 0
-              ? <span className={`tab-count ${c.level}`}><span aria-hidden="true">{c.n}</span><span className="sr-only">, {c.n} {c.n === 1 ? 'issue' : 'issues'}</span></span>
-              : null,
-          };
-        })}
-      />
-
-      <div className="editor-body" ref={bodyRef} {...tabPanelProps('editor', section)}>
-        <ProgressCard progress={progress} onSection={goTo} onOpenReview={onOpenReview} />
-        {section === 'profile' && <ProfileSection ws={ws} aiBusy={aiBusy} onAI={onAI} onImport={onImport} />}
-        {section === 'experience' && <ExperienceSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
-        {section === 'education' && <EducationSection ws={ws} focus={focus} />}
-        {section === 'projects' && <ProjectsSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
-        {section === 'skills' && <SkillsSection ws={ws} />}
-        {section === 'more' && <MoreSection ws={ws} />}
-        {section === 'design' && <DesignSection ws={ws} />}
-        <SectionNav section={section} onSection={goTo} onOpenReview={onOpenReview} />
-      </div>
-    </section>
+    <>
+      <SectionRail section={section} onSelect={onSection} sections={sections} counts={counts} templateLabel={t(`templates.${ws.doc.design.template}.label`)} />
+      <section className="editor" id="editor-column" aria-label={t('sections.label')}>
+        <div className="editor-body" ref={bodyRef}>
+          <NextStep progress={progress} next={next} onCoachGo={onCoachGo} onOpenCoach={onOpenCoach} onOpenReview={onOpenReview} />
+          {section === 'profile' && <ProfileSection ws={ws} aiBusy={aiBusy} onAI={onAI} onImport={onImport} onOpenCoach={onOpenCoach} />}
+          {section === 'experience' && <ExperienceSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
+          {section === 'education' && <EducationSection ws={ws} focus={focus} />}
+          {section === 'projects' && <ProjectsSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
+          {section === 'skills' && <SkillsSection ws={ws} />}
+          {section === 'more' && <MoreSection ws={ws} />}
+          {section === 'design' && <DesignSection ws={ws} />}
+          <SectionNav section={section} onSection={goTo} onOpenReview={onOpenReview} />
+        </div>
+      </section>
+    </>
   );
 }
 
-/* ── Progress and section flow ────────────────────────────────────────────── */
+/* ── Section rail ─────────────────────────────────────────────────────────── */
 
-function ProgressCard({ progress, onSection, onOpenReview }: { progress: Progress; onSection: (s: Section) => void; onOpenReview: () => void }) {
-  // Collapsed: the next step is always shown, the full list is one click away.
+function SectionRail({ section, onSelect, sections, counts, templateLabel }: {
+  section: Section;
+  onSelect: (s: Section) => void;
+  sections: SectionProgress[];
+  counts: Counts;
+  templateLabel: string;
+}) {
+  const t = useT();
+  const listRef = useRef<HTMLOListElement>(null);
+
+  // On phones the rail scrolls sideways; keep the current section in view,
+  // including when the layout switches to the phone strip.
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const show = () => {
+      const item = list.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!item || list.scrollWidth <= list.clientWidth) return;
+      const left = item.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+      if (left < list.scrollLeft || left + item.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = left - 12;
+    };
+    show();
+    const ro = new ResizeObserver(show);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [section]);
+
+  return (
+    <nav className="rail" aria-label={t('sections.label')}>
+      <ol className="rail-list" ref={listRef}>
+        {EDITOR_SECTIONS.map(s => {
+          const c = counts[s.id];
+          const state = s.id === 'design' ? undefined : sections.find(x => x.section === s.id)?.state;
+          const status = c && c.n > 0 ? t.n('sections.findings', c.n)
+            : state === 'done' ? t('sections.complete')
+            : state === 'todo' ? t('sections.todo')
+            : state === 'partial' ? t('sections.attention')
+            : state === 'optional' ? t('sections.optional')
+            : '';
+          const label = t(`sections.${s.id}`);
+          return (
+            <li key={s.id} className={s.id === 'design' ? 'rail-split' : undefined}>
+              <button type="button" className="rail-item" aria-current={section === s.id ? 'page' : undefined} onClick={() => onSelect(s.id)} title={label}>
+                <Icon name={s.icon} size={18} className="rail-icon" />
+                <span className="rail-text">
+                  <span className="rail-label">{label}</span>
+                  {s.id === 'design' && <span className="rail-sub">{t('sections.templateSub', { name: templateLabel })}</span>}
+                </span>
+                {c && c.n > 0
+                  ? <span className={`tab-count ${c.level}`} aria-hidden="true">{t.num(c.n)}</span>
+                  : state === 'done'
+                    ? <span className="rail-mark" data-state="done" aria-hidden="true"><Icon name="check" size={11} strokeWidth={2.75} /></span>
+                    : state === 'todo' || state === 'partial'
+                      ? <span className="rail-mark" data-state="todo" aria-hidden="true" />
+                      : null}
+                {status && <span className="sr-only">, {status}</span>}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/* ── Next step and checklist ──────────────────────────────────────────────── */
+
+function Ring({ done, total }: { done: number; total: number }) {
+  const t = useT();
+  const r = 15;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg className="ring" width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+      <circle cx="19" cy="19" r={r} className="ring-track" />
+      <circle cx="19" cy="19" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} transform="rotate(-90 19 19)" />
+      <text x="19" y="19" dominantBaseline="central" textAnchor="middle" className="ring-text">{t.num(done)}/{t.num(total)}</text>
+    </svg>
+  );
+}
+
+function NextStep({ progress, next, onCoachGo, onOpenCoach, onOpenReview }: {
+  progress: Progress;
+  next?: CoachAction;
+  onCoachGo: (go: CoachGo) => void;
+  onOpenCoach: () => void;
+  onOpenReview: () => void;
+}) {
+  const t = useT();
+  // Collapsed: the next step is always shown, the checklist is one click away.
   const [open, setOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
   const previous = useRef(progress.done);
-  const { done, total, next } = progress;
+  const { done, total } = progress;
 
   // Announce a finished step once, not on every keystroke.
   useEffect(() => {
-    if (done > previous.current) setAnnounce(done === total ? `All ${total} essentials done.` : `${done} of ${total} essentials done.`);
+    if (done > previous.current) setAnnounce(done === total ? t('nextStep.announceAll', { total }) : t('nextStep.announce', { done, total }));
     previous.current = done;
-  }, [done, total]);
+  }, [done, total, t]);
+
+  const essentials = progress.steps.filter(s => !s.optional);
+  const optional = progress.steps.filter(s => s.optional);
+  const step = (s: Progress['steps'][number]) => (
+    <li key={s.id} data-done={s.done}>
+      <button type="button" className="check-row" onClick={() => onCoachGo({ to: 'edit', section: s.section, target: s.target })}>
+        <span className="check-box" aria-hidden="true">{s.done && <Icon name="check" size={12} strokeWidth={2.5} />}</span>
+        <span className="check-text">
+          <span className="check-label">{s.label}<span className="sr-only">, {t(s.done ? 'nextStep.done' : 'nextStep.todo')}</span></span>
+          <span className="check-hint">{s.hint}</span>
+        </span>
+        <Icon name="chevronRight" size={14} className="check-go" />
+      </button>
+    </li>
+  );
 
   return (
-    <div className="progress-card">
-      <div className="progress-head">
-        <div className="progress-text">
-          <p className="progress-title" id="progress-title">
-            {done === total ? 'Essentials done' : 'Resume progress'}
-            <span className="progress-count">{done} of {total} essentials</span>
-          </p>
-          <div
-            className="meter progress-meter"
-            role="progressbar"
-            aria-labelledby="progress-title"
-            aria-valuemin={0}
-            aria-valuemax={total}
-            aria-valuenow={done}
-            aria-valuetext={`${done} of ${total} essentials done`}
-          >
-            <div style={{ width: `${Math.round((done / total) * 100)}%` }} />
-          </div>
+    <div className="nextstep" data-done={done === total}>
+      <div className="nextstep-main">
+        <div role="progressbar" aria-label={t('nextStep.label')} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-valuetext={t('nextStep.count', { done, total })}>
+          <Ring done={done} total={total} />
         </div>
-        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} aria-controls="progress-steps" onClick={() => setOpen(o => !o)}>
-          {open ? 'Hide steps' : 'Show steps'}
-          <Icon name="chevronDown" size={14} style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+        <div className="nextstep-text">
+          <p className="nextstep-kicker">{done === total ? t('nextStep.allIn') : t('nextStep.count', { done, total })}</p>
+          <p className="nextstep-title">{next ? next.title : t('nextStep.fallback')}</p>
+        </div>
+        {next
+          ? <button type="button" className="btn btn-sm btn-primary nextstep-go" onClick={() => onCoachGo(next.go)}>{next.cta}</button>
+          : <button type="button" className="btn btn-sm btn-primary nextstep-go" onClick={onOpenReview}>{t('nextStep.openReview')}</button>}
+      </div>
+      <div className="nextstep-foot">
+        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open} aria-controls="checklist" onClick={() => setOpen(o => !o)}>
+          <Icon name="listCheck" size={14} />
+          {t(open ? 'nextStep.hideChecklist' : 'nextStep.checklist')}
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onOpenCoach}>
+          <Icon name="compass" size={14} />
+          {t('nextStep.coach')}
         </button>
       </div>
-      {!open && (next ? (
-        <button type="button" className="progress-next" onClick={() => onSection(next.section)}>
-          Next: {next.label}
-          <Icon name="chevronRight" size={14} />
-        </button>
-      ) : (
-        <button type="button" className="progress-next" onClick={onOpenReview}>
-          Check the details in Review, then export
-          <Icon name="chevronRight" size={14} />
-        </button>
-      ))}
       {open && (
-        <ol id="progress-steps" className="progress-steps">
-          {progress.steps.map(s => (
-            <li key={s.id} data-done={s.done}>
-              <span className="progress-icon" aria-hidden="true">{s.done ? <Icon name="check" size={12} /> : null}</span>
-              <div style={{ minWidth: 0 }}>
-                <button type="button" className="progress-step-link" onClick={() => onSection(s.section)}>
-                  {s.label}
-                  <span className="sr-only">{s.done ? ', done' : ', to do'}{s.optional ? ', optional' : ''}</span>
-                </button>
-                {s.optional && <span className="progress-optional" aria-hidden="true">Optional</span>}
-                <p className="field-help">{s.hint}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <div id="checklist" className="checklist">
+          <p className="checklist-head">{t('nextStep.essentials')}</p>
+          <ol>{essentials.map(step)}</ol>
+          <p className="checklist-head">{t('nextStep.optional')}</p>
+          <ol>{optional.map(step)}</ol>
+        </div>
       )}
       <p className="sr-only" role="status">{announce}</p>
     </div>
@@ -160,26 +258,27 @@ function ProgressCard({ progress, onSection, onOpenReview }: { progress: Progres
 }
 
 function SectionNav({ section, onSection, onOpenReview }: { section: Section; onSection: (s: Section) => void; onOpenReview: () => void }) {
+  const t = useT();
   const i = EDITOR_SECTIONS.findIndex(s => s.id === section);
   const prev = EDITOR_SECTIONS[i - 1];
   const next = EDITOR_SECTIONS[i + 1];
   return (
-    <nav className="section-nav" aria-label="Section steps">
+    <nav className="section-nav" aria-label={t('sections.label')}>
       {prev ? (
         <button type="button" className="btn btn-ghost" onClick={() => onSection(prev.id)}>
           <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} />
-          {prev.label}
+          {t(`sections.${prev.id}`)}
         </button>
       ) : <span />}
       {next ? (
         <button type="button" className="btn" onClick={() => onSection(next.id)}>
-          Next: {next.label}
+          {t('sections.next', { name: t(`sections.${next.id}`) })}
           <Icon name="chevronRight" size={14} />
         </button>
       ) : (
         <button type="button" className="btn btn-primary" onClick={onOpenReview}>
           <Icon name="listCheck" size={16} />
-          Check in Review
+          {t('sections.toReview')}
         </button>
       )}
     </nav>
@@ -209,92 +308,91 @@ function AIButton({ busy, disabled, onClick, children, title }: { busy: boolean;
 
 /* ── Profile ──────────────────────────────────────────────────────────────── */
 
-function ProfileSection({ ws, aiBusy, onAI, onImport }: Pick<EditorProps, 'ws' | 'aiBusy' | 'onAI' | 'onImport'>) {
+function ProfileSection({ ws, aiBusy, onAI, onImport, onOpenCoach }: Pick<EditorProps, 'ws' | 'aiBusy' | 'onAI' | 'onImport' | 'onOpenCoach'>) {
+  const t = useT();
   const p = ws.doc.profile;
   const toast = useToast();
   const photoRef = useRef<HTMLInputElement>(null);
   const hasExperience = ws.doc.experience.some(e => lines(e.bullets).length);
-  const sidebar = ws.doc.design.template === 'sidebar';
+  const printsPhoto = !!TEMPLATES.find(x => x.id === ws.doc.design.template)?.photo;
+  const words = p.summary.trim() ? p.summary.trim().split(/\s+/).length : 0;
 
   const onPhoto = async (file?: File) => {
     if (!file) return;
     try {
       ws.setProfile('photo', await readPhoto(file));
-      if (!sidebar) toast('Photo added. It shows on the Sidebar template; switch in Design.');
+      if (!printsPhoto) toast(t('profile.photoAdded'));
     } catch (e) {
-      toast((e as Error).message, { tone: 'error' });
+      toast(errorText(t, e), { tone: 'error' });
     }
   };
 
   return (
     <div className="stack">
       {ws.fresh && (
-        <div className="notice">
-          <Icon name="info" size={18} style={{ flexShrink: 0, marginTop: 1 }} />
-          <div style={{ flex: 1 }}>
-            <p style={{ color: 'var(--text)', fontWeight: 500 }}>New here? Three steps:</p>
-            <ol className="first-steps">
-              <li>Fill in each section. The progress bar above shows what&rsquo;s left.</li>
-              <li>Open <b>Review</b> to see anything worth fixing.</li>
-              <li><b>Export</b> a PDF or Word file with the download button at the top.</li>
-            </ol>
-            <p style={{ marginTop: 6 }}>Everything saves in this browser as you type. Sign in to keep copies in your account.</p>
-            <div className="row" style={{ marginTop: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-sm" onClick={() => ws.replace(sampleDoc())}>Load sample resume</button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={onImport}><Icon name="upload" size={14} />Import backup</button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.setFresh(false)}>Got it</button>
-            </div>
+        <div className="welcome">
+          <p className="welcome-title">{t('welcome.title')}</p>
+          <p className="welcome-text">{t('welcome.body')}</p>
+          <div className="welcome-actions">
+            <button type="button" className="btn btn-sm" onClick={onOpenCoach}><Icon name="compass" size={14} />{t('welcome.guides')}</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onImport}><Icon name="upload" size={14} />{t('welcome.import')}</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.replace(sampleDoc())} title={t('welcome.exampleTitle')}>
+              <Icon name="fileText" size={14} />{t('welcome.example')}
+            </button>
+            <span className="spacer" />
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.setFresh(false)}>{t('common.dismiss')}</button>
           </div>
         </div>
       )}
 
-      <Head title="Profile" sub="How recruiters reach you. Only fill in what you want printed." />
+      <Head title={t('profile.title')} sub={t('profile.sub')} />
 
-      <TextField label="Full name" value={p.name} onChange={v => ws.setProfile('name', v)} placeholder="Aarati Shrestha" autoComplete="name" />
-      <TextField label="Target job title" hint="What you're applying for" value={p.title} onChange={v => ws.setProfile('title', v)} placeholder="Backend Engineer" />
+      <TextField label={t('profile.name')} field="name" value={p.name} onChange={v => ws.setProfile('name', v)} placeholder="Aarati Shrestha" autoComplete="name" />
+      <TextField label={t('profile.targetTitle')} field="title" value={p.title} onChange={v => ws.setProfile('title', v)} placeholder="Backend Engineer" />
       <div className="grid-2">
-        <TextField label="Email" type="email" inputMode="email" value={p.email} onChange={v => ws.setProfile('email', v)} placeholder="you@example.com" autoComplete="email" />
-        <TextField label="Phone" type="tel" inputMode="tel" value={p.phone} onChange={v => ws.setProfile('phone', v)} placeholder="+977 98XX XXX XXX" autoComplete="tel" />
+        <TextField label={t('profile.email')} field="email" type="email" inputMode="email" value={p.email} onChange={v => ws.setProfile('email', v)} placeholder="you@example.com" autoComplete="email" />
+        <TextField label={t('profile.phone')} field="phone" type="tel" inputMode="tel" value={p.phone} onChange={v => ws.setProfile('phone', v)} placeholder="+977 98XX XXX XXX" autoComplete="tel" />
       </div>
-      <TextField label="Location" hint="City, country" value={p.location} onChange={v => ws.setProfile('location', v)} placeholder="Kathmandu, Nepal" />
+      <TextField label={t('profile.location')} field="location" hint={t('profile.locationHint')} value={p.location} onChange={v => ws.setProfile('location', v)} placeholder="Kathmandu, Nepal" />
       <div className="grid-2">
-        <TextField label="LinkedIn" inputMode="url" value={p.linkedin} onChange={v => ws.setProfile('linkedin', v)} placeholder="linkedin.com/in/you" />
-        <TextField label="Website or GitHub" inputMode="url" value={p.website} onChange={v => ws.setProfile('website', v)} placeholder="github.com/you" />
+        <TextField label={t('profile.linkedin')} field="linkedin" inputMode="url" value={p.linkedin} onChange={v => ws.setProfile('linkedin', v)} placeholder="linkedin.com/in/you" />
+        <TextField label={t('profile.website')} field="website" inputMode="url" value={p.website} onChange={v => ws.setProfile('website', v)} placeholder="github.com/you" />
       </div>
 
       <div className="field">
         <span className="field-label">
-          <span>Photo</span>
-          <span className="field-hint">{sidebar ? 'Shown on this template' : 'Only the Sidebar template shows it'}</span>
+          <span>{t('profile.photo')}</span>
+          <span className="field-hint">{t(printsPhoto ? 'profile.photoShown' : 'profile.photoHidden')}</span>
         </span>
         <div className="photo-box">
-          <div className="photo-preview">{p.photo ? <img src={p.photo} alt="Your photo" /> : <Icon name="user" size={24} />}</div>
+          <div className="photo-preview">{p.photo ? <img src={p.photo} alt={t('profile.photoAlt')} /> : <Icon name="user" size={24} />}</div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <input ref={photoRef} type="file" accept="image/*" hidden onChange={e => { onPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-            <button type="button" className="btn btn-sm" onClick={() => photoRef.current?.click()}><Icon name="image" size={14} />{p.photo ? 'Replace' : 'Upload'}</button>
-            {p.photo && <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.setProfile('photo', '')}>Remove</button>}
+            <button type="button" className="btn btn-sm" onClick={() => photoRef.current?.click()}><Icon name="image" size={14} />{t(p.photo ? 'profile.replace' : 'profile.upload')}</button>
+            {p.photo && <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.setProfile('photo', '')}>{t('profile.remove')}</button>}
           </div>
         </div>
-        <p className="field-help">Many employers in the US, UK and Canada prefer no photo. Common in Nepal, India, Europe and the Gulf.</p>
+        <p className="field-help">{t('profile.photoHelp')}</p>
       </div>
 
       <AreaField
-        label="Summary"
-        hint={`${p.summary.trim() ? p.summary.trim().split(/\s+/).length : 0} words`}
+        label={t('profile.summary')}
+        field="summary"
+        hint={t.n('profile.words', words)}
         value={p.summary}
         onChange={v => ws.setProfile('summary', v)}
-        placeholder="Two or three sentences: what you do, where, and what you're known for."
-        help="Optional. Keep it under 60 words. Skip it if you're early in your career."
+        placeholder={t('profile.summaryPlaceholder')}
+        help={t('profile.summaryHelp')}
       />
       <div className="ai-row">
-        <span className="grow">{p.summary.trim() ? 'Tighten the summary using only facts from your resume.' : 'Draft a summary from your experience. Nothing gets invented.'}</span>
+        <span className="grow">{t(p.summary.trim() ? 'profile.tightenText' : 'profile.draftText')}</span>
         <AIButton
           busy={aiBusy === 'summary'}
           disabled={!!aiBusy || (!p.summary.trim() && !hasExperience)}
-          title={!p.summary.trim() && !hasExperience ? 'Add some experience first' : undefined}
+          title={!p.summary.trim() && !hasExperience ? t('profile.needExperience') : undefined}
           onClick={() => onAI({ kind: 'summary' })}
         >
-          {p.summary.trim() ? 'Tighten' : 'Draft'}
+          {t(p.summary.trim() ? 'profile.tighten' : 'profile.draft')}
         </AIButton>
       </div>
     </div>
@@ -307,9 +405,10 @@ function EntryCard({ id, title, meta, placeholder, open, onToggle, onUp, onDown,
   id: string; title: string; meta: string; placeholder: string; open: boolean; flash: boolean;
   onToggle: () => void; onUp?: () => void; onDown?: () => void; onRemove: () => void; children: ReactNode;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (flash) ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (flash && ref.current) reveal(ref.current);
   }, [flash]);
   return (
     <div ref={ref} id={`entry-${id}`} className={`entry${flash ? ' flash' : ''}`} data-open={open}>
@@ -328,9 +427,9 @@ function EntryCard({ id, title, meta, placeholder, open, onToggle, onUp, onDown,
           {meta && <p className="entry-meta">{meta}</p>}
         </div>
         <div className="row" style={{ gap: 2 }} onClick={e => e.stopPropagation()}>
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onUp} disabled={!onUp} aria-label="Move up"><Icon name="arrowUp" size={14} /></button>
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onDown} disabled={!onDown} aria-label="Move down"><Icon name="arrowDown" size={14} /></button>
-          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onRemove} aria-label="Delete entry"><Icon name="trash" size={14} /></button>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onUp} disabled={!onUp} aria-label={t('entry.moveUp')} title={t('entry.moveUp')}><Icon name="arrowUp" size={14} /></button>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onDown} disabled={!onDown} aria-label={t('entry.moveDown')} title={t('entry.moveDown')}><Icon name="arrowDown" size={14} /></button>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onRemove} aria-label={t('entry.remove')} title={t('entry.remove')}><Icon name="trash" size={14} /></button>
         </div>
       </div>
       {open && <div className="entry-body">{children}</div>}
@@ -339,6 +438,8 @@ function EntryCard({ id, title, meta, placeholder, open, onToggle, onUp, onDown,
 }
 
 function useOpenState(kind: EntryKind, ws: Workspace, focus: EditorProps['focus']) {
+  const t = useT();
+  const toast = useToast();
   const entries = ws.doc[kind] as { id: string }[];
   const [open, setOpen] = useState<Set<string>>(() => new Set(entries.length ? [entries[0].id] : []));
   const [flash, setFlash] = useState<string | null>(null);
@@ -347,8 +448,8 @@ function useOpenState(kind: EntryKind, ws: Workspace, focus: EditorProps['focus'
     if (!focus || !entries.some(e => e.id === focus.id)) return;
     setOpen(s => new Set(s).add(focus.id));
     setFlash(focus.id);
-    const t = setTimeout(() => setFlash(null), 1300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setFlash(null), 1300);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.nonce]);
 
@@ -363,9 +464,9 @@ function useOpenState(kind: EntryKind, ws: Workspace, focus: EditorProps['focus'
     setFlash(id);
     setTimeout(() => setFlash(null), 1300);
   };
-  const remove = (id: string, label: string, toast: ReturnType<typeof useToast>) => {
+  const remove = (id: string, label: string) => {
     ws.removeEntry(kind, id);
-    toast(`Deleted ${label || 'entry'}.`, { action: { label: 'Undo', run: ws.undo } });
+    toast(label ? t('entry.deleted', { name: label }) : t('entry.deletedUnnamed'), { action: { label: t('common.undo'), run: ws.undo } });
   };
   return { open, toggle, flash, add, remove, entries };
 }
@@ -373,13 +474,13 @@ function useOpenState(kind: EntryKind, ws: Workspace, focus: EditorProps['focus'
 /* ── Experience ───────────────────────────────────────────────────────────── */
 
 function ExperienceSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' | 'focus' | 'aiBusy' | 'onAI'>) {
-  const toast = useToast();
+  const t = useT();
   const { open, toggle, flash, add, remove } = useOpenState('experience', ws, focus);
   const list = ws.doc.experience;
 
   return (
     <div>
-      <Head title="Experience" sub="Most recent first. Jobs, internships, freelance and volunteer work all count." />
+      <Head title={t('experience.title')} sub={t('experience.sub')} />
       {list.map((e, i) => {
         const count = lines(e.bullets).length;
         return (
@@ -387,44 +488,44 @@ function ExperienceSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' |
             key={e.id}
             id={e.id}
             title={[e.role, e.org].filter(Boolean).join(' · ')}
-            meta={[period(e.start, e.end), count ? `${count} bullet${count === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')}
-            placeholder="New position"
+            meta={[period(e.start, e.end), count ? t.n('entry.bullets', count) : ''].filter(Boolean).join(' · ')}
+            placeholder={t('experience.newEntry')}
             open={open.has(e.id)}
             flash={flash === e.id}
             onToggle={() => toggle(e.id)}
             onUp={i > 0 ? () => ws.moveEntry('experience', e.id, -1) : undefined}
             onDown={i < list.length - 1 ? () => ws.moveEntry('experience', e.id, 1) : undefined}
-            onRemove={() => remove(e.id, e.role || e.org, toast)}
+            onRemove={() => remove(e.id, e.role || e.org)}
           >
             <div className="grid-2">
-              <TextField label="Job title" value={e.role} onChange={v => ws.updateEntry('experience', e.id, { role: v })} placeholder="Software Engineer" />
-              <TextField label="Organisation" value={e.org} onChange={v => ws.updateEntry('experience', e.id, { org: v })} placeholder="Company name" />
+              <TextField label={t('experience.jobTitle')} value={e.role} onChange={v => ws.updateEntry('experience', e.id, { role: v })} placeholder="Software Engineer" />
+              <TextField label={t('experience.org')} value={e.org} onChange={v => ws.updateEntry('experience', e.id, { org: v })} placeholder={t('experience.orgPlaceholder')} />
             </div>
             <div className="grid-2 grid-keep">
-              <TextField label="Start" value={e.start} onChange={v => ws.updateEntry('experience', e.id, { start: v })} placeholder="Mar 2022" />
-              <TextField label="End" value={e.end} onChange={v => ws.updateEntry('experience', e.id, { end: v })} placeholder="Present" />
+              <TextField label={t('entry.start')} value={e.start} onChange={v => ws.updateEntry('experience', e.id, { start: v })} placeholder="Mar 2022" />
+              <TextField label={t('entry.end')} value={e.end} onChange={v => ws.updateEntry('experience', e.id, { end: v })} placeholder="Present" />
             </div>
-            <TextField label="Location" hint="Optional" value={e.location} onChange={v => ws.updateEntry('experience', e.id, { location: v })} placeholder="Kathmandu or Remote" />
+            <TextField label={t('entry.location')} hint={t('common.optional')} value={e.location} onChange={v => ws.updateEntry('experience', e.id, { location: v })} placeholder="Kathmandu" />
             <AreaField
-              label="What you did"
-              hint="One per line"
+              label={t('experience.bullets')}
+              hint={t('experience.perLine')}
               minRows={4}
               value={e.bullets}
               onChange={v => ws.updateEntry('experience', e.id, { bullets: v })}
-              placeholder={'Built the order tracking API used by 40 courier partners\nCut report generation from 2 hours to 10 minutes\nTrained 3 new support staff on the billing system'}
-              help="Rough notes are fine. Include real numbers where you know them: volume, time saved, team size, money. Never guess."
+              placeholder={'Built the order tracking API used by 40 courier partners\nCut report generation from 2 hours to 10 minutes'}
+              help={t('experience.bulletsHelp')}
             />
             <div className="ai-row">
-              <span className="grow">Rewrite these lines into clear bullets. Your facts stay; nothing is added.</span>
+              <span className="grow">{t('experience.rewriteText')}</span>
               <AIButton busy={aiBusy === `experience:${e.id}`} disabled={!!aiBusy || !count} onClick={() => onAI({ kind: 'experience', id: e.id })}>
-                Rewrite
+                {t('experience.rewrite')}
               </AIButton>
             </div>
           </EntryCard>
         );
       })}
       <div className="add-row">
-        <button type="button" className="btn" onClick={add}><Icon name="plus" />Add position</button>
+        <button type="button" className="btn" onClick={add}><Icon name="plus" />{t('experience.add')}</button>
       </div>
     </div>
   );
@@ -433,38 +534,38 @@ function ExperienceSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' |
 /* ── Education ────────────────────────────────────────────────────────────── */
 
 function EducationSection({ ws, focus }: Pick<EditorProps, 'ws' | 'focus'>) {
-  const toast = useToast();
+  const t = useT();
   const { open, toggle, flash, add, remove } = useOpenState('education', ws, focus);
   const list = ws.doc.education;
   return (
     <div>
-      <Head title="Education" sub="Degrees, diplomas and relevant courses. Leave out school-level results once you have a degree." />
+      <Head title={t('education.title')} sub={t('education.sub')} />
       {list.map((e, i) => (
         <EntryCard
           key={e.id}
           id={e.id}
           title={[e.degree, e.school].filter(Boolean).join(' · ')}
           meta={period(e.start, e.end)}
-          placeholder="New education"
+          placeholder={t('education.newEntry')}
           open={open.has(e.id)}
           flash={flash === e.id}
           onToggle={() => toggle(e.id)}
           onUp={i > 0 ? () => ws.moveEntry('education', e.id, -1) : undefined}
           onDown={i < list.length - 1 ? () => ws.moveEntry('education', e.id, 1) : undefined}
-          onRemove={() => remove(e.id, e.degree || e.school, toast)}
+          onRemove={() => remove(e.id, e.degree || e.school)}
         >
-          <TextField label="Qualification" value={e.degree} onChange={v => ws.updateEntry('education', e.id, { degree: v })} placeholder="B.Sc. Computer Science" />
-          <TextField label="School" value={e.school} onChange={v => ws.updateEntry('education', e.id, { school: v })} placeholder="Tribhuvan University" />
+          <TextField label={t('education.qualification')} value={e.degree} onChange={v => ws.updateEntry('education', e.id, { degree: v })} placeholder="B.Sc. Computer Science" />
+          <TextField label={t('education.school')} value={e.school} onChange={v => ws.updateEntry('education', e.id, { school: v })} placeholder="Tribhuvan University" />
           <div className="grid-2 grid-keep">
-            <TextField label="Start" value={e.start} onChange={v => ws.updateEntry('education', e.id, { start: v })} placeholder="2018" />
-            <TextField label="End" value={e.end} onChange={v => ws.updateEntry('education', e.id, { end: v })} placeholder="2022" />
+            <TextField label={t('entry.start')} value={e.start} onChange={v => ws.updateEntry('education', e.id, { start: v })} placeholder="2018" />
+            <TextField label={t('entry.end')} value={e.end} onChange={v => ws.updateEntry('education', e.id, { end: v })} placeholder="2022" />
           </div>
-          <TextField label="Location" hint="Optional" value={e.location} onChange={v => ws.updateEntry('education', e.id, { location: v })} placeholder="Kirtipur" />
-          <AreaField label="Details" hint="Optional, one per line" minRows={2} value={e.details} onChange={v => ws.updateEntry('education', e.id, { details: v })} placeholder={'GPA 3.7/4.0\nThesis: route planning for rural deliveries'} />
+          <TextField label={t('entry.location')} hint={t('common.optional')} value={e.location} onChange={v => ws.updateEntry('education', e.id, { location: v })} placeholder="Kirtipur" />
+          <AreaField label={t('education.details')} hint={t('education.detailsHint')} minRows={2} value={e.details} onChange={v => ws.updateEntry('education', e.id, { details: v })} placeholder={'GPA 3.7/4.0\nThesis: route planning for rural deliveries'} />
         </EntryCard>
       ))}
       <div className="add-row">
-        <button type="button" className="btn" onClick={add}><Icon name="plus" />Add education</button>
+        <button type="button" className="btn" onClick={add}><Icon name="plus" />{t('education.add')}</button>
       </div>
     </div>
   );
@@ -473,44 +574,42 @@ function EducationSection({ ws, focus }: Pick<EditorProps, 'ws' | 'focus'>) {
 /* ── Projects ─────────────────────────────────────────────────────────────── */
 
 function ProjectsSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' | 'focus' | 'aiBusy' | 'onAI'>) {
-  const toast = useToast();
+  const t = useT();
   const { open, toggle, flash, add, remove } = useOpenState('projects', ws, focus);
   const list = ws.doc.projects;
   return (
     <div>
-      <Head title="Projects" sub="Optional. Strong for students, career changers and engineers: personal builds, open source, research, competitions." />
-      {list.length === 0 && (
-        <p className="field-help" style={{ marginBottom: 12 }}>No projects yet. This section is hidden on the resume until you add one.</p>
-      )}
+      <Head title={t('projects.title')} sub={t('projects.sub')} />
+      {list.length === 0 && <p className="field-help" style={{ marginBottom: 12 }}>{t('projects.empty')}</p>}
       {list.map((x, i) => (
         <EntryCard
           key={x.id}
           id={x.id}
           title={x.name}
           meta={x.link}
-          placeholder="New project"
+          placeholder={t('projects.newEntry')}
           open={open.has(x.id)}
           flash={flash === x.id}
           onToggle={() => toggle(x.id)}
           onUp={i > 0 ? () => ws.moveEntry('projects', x.id, -1) : undefined}
           onDown={i < list.length - 1 ? () => ws.moveEntry('projects', x.id, 1) : undefined}
-          onRemove={() => remove(x.id, x.name, toast)}
+          onRemove={() => remove(x.id, x.name)}
         >
           <div className="grid-2">
-            <TextField label="Name" value={x.name} onChange={v => ws.updateEntry('projects', x.id, { name: v })} placeholder="Clinic queue app" />
-            <TextField label="Link" hint="Optional" inputMode="url" value={x.link} onChange={v => ws.updateEntry('projects', x.id, { link: v })} placeholder="github.com/you/project" />
+            <TextField label={t('projects.name')} value={x.name} onChange={v => ws.updateEntry('projects', x.id, { name: v })} placeholder="Clinic queue app" />
+            <TextField label={t('projects.link')} hint={t('common.optional')} inputMode="url" value={x.link} onChange={v => ws.updateEntry('projects', x.id, { link: v })} placeholder="github.com/you/project" />
           </div>
-          <AreaField label="What it is and what you did" hint="One per line" value={x.bullets} onChange={v => ws.updateEntry('projects', x.id, { bullets: v })} placeholder={'Android app that lets patients join a clinic queue by SMS\nUsed by 2 clinics in Pokhara for 6 months'} />
+          <AreaField label={t('projects.bullets')} hint={t('experience.perLine')} value={x.bullets} onChange={v => ws.updateEntry('projects', x.id, { bullets: v })} placeholder={'Android app that lets patients join a clinic queue by SMS\nUsed by 2 clinics in Pokhara for 6 months'} />
           <div className="ai-row">
-            <span className="grow">Rewrite into clear bullets using only what you wrote.</span>
+            <span className="grow">{t('projects.rewriteText')}</span>
             <AIButton busy={aiBusy === `project:${x.id}`} disabled={!!aiBusy || !lines(x.bullets).length} onClick={() => onAI({ kind: 'project', id: x.id })}>
-              Rewrite
+              {t('experience.rewrite')}
             </AIButton>
           </div>
         </EntryCard>
       ))}
       <div className="add-row">
-        <button type="button" className="btn" onClick={add}><Icon name="plus" />Add project</button>
+        <button type="button" className="btn" onClick={add}><Icon name="plus" />{t('projects.add')}</button>
       </div>
     </div>
   );
@@ -519,21 +618,20 @@ function ProjectsSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' | '
 /* ── Skills ───────────────────────────────────────────────────────────────── */
 
 function SkillsSection({ ws }: { ws: Workspace }) {
+  const t = useT();
   return (
     <div className="stack">
-      <Head title="Skills" sub="Tools, languages, methods and certifications that a job ad would name. Applicant tracking systems match on these words." />
+      <Head title={t('skills.title')} sub={t('skills.sub')} />
       <AreaField
-        label="Skills"
+        label={t('skills.label')}
+        field="skills"
         minRows={5}
         value={ws.doc.skills}
         onChange={v => ws.setText('skills', v)}
         placeholder={'Languages: Python, SQL, JavaScript\nTools: Excel, Power BI, Tally\nMethods: Financial modelling, A/B testing'}
-        help={<>Separate with commas. To group them, start a line with a label and a colon, like <b>Tools: Excel, Tally</b>.</>}
+        help={t('skills.help')}
       />
-      <div className="notice">
-        <Icon name="info" size={16} style={{ flexShrink: 0, marginTop: 2 }} />
-        <span>Leave out traits like &ldquo;hardworking&rdquo; or &ldquo;team player&rdquo;. They don&rsquo;t match job filters and every applicant claims them. Show them in your experience instead.</span>
-      </div>
+      <p className="field-help">{t('skills.traits')}</p>
     </div>
   );
 }
@@ -541,12 +639,13 @@ function SkillsSection({ ws }: { ws: Workspace }) {
 /* ── More ─────────────────────────────────────────────────────────────────── */
 
 function MoreSection({ ws }: { ws: Workspace }) {
+  const t = useT();
   return (
     <div className="stack">
-      <Head title="More" sub="Certifications, awards, languages and interests. Each prints on the resume only when it has content." />
-      <AreaField label="Certifications and awards" hint="One per line" minRows={3} value={ws.doc.certifications} onChange={v => ws.setText('certifications', v)} placeholder={'AWS Certified Cloud Practitioner (2024)\nDean\'s List, 2021'} />
-      <TextField label="Languages" hint="Comma separated" value={ws.doc.languages} onChange={v => ws.setText('languages', v)} placeholder="Nepali (native), English (fluent)" />
-      <TextField label="Interests" hint="Optional" value={ws.doc.interests} onChange={v => ws.setText('interests', v)} placeholder="Trekking, chess" help="Include only if they're specific or relevant. They make good interview small talk." />
+      <Head title={t('more.title')} sub={t('more.sub')} />
+      <AreaField label={t('more.certs')} field="certifications" hint={t('more.perLine')} minRows={3} value={ws.doc.certifications} onChange={v => ws.setText('certifications', v)} placeholder={'AWS Certified Cloud Practitioner (2024)\nDean\'s List, 2021'} />
+      <TextField label={t('more.languages')} field="languages" hint={t('more.commaSeparated')} value={ws.doc.languages} onChange={v => ws.setText('languages', v)} placeholder="Nepali (native), English (fluent)" />
+      <TextField label={t('more.interests')} field="interests" hint={t('common.optional')} value={ws.doc.interests} onChange={v => ws.setText('interests', v)} placeholder="Trekking, chess" help={t('more.interestsHelp')} />
     </div>
   );
 }
@@ -554,45 +653,68 @@ function MoreSection({ ws }: { ws: Workspace }) {
 /* ── Design ───────────────────────────────────────────────────────────────── */
 
 function DesignSection({ ws }: { ws: Workspace }) {
+  const t = useT();
   const d = ws.doc.design;
-  const sample = sampleDoc();
+  // Previews use the user's own content once there is some, so templates are compared on real text.
+  const ownContent = !isBlank(ws.doc);
+  const base = ownContent ? ws.doc : sampleDoc();
   const customAccent = !ACCENTS.includes(d.accent);
+  const current = TEMPLATES.find(x => x.id === d.template);
+
   return (
-    <div className="stack" style={{ gap: 22 }}>
-      <Head title="Design" sub="Layout and type. Your content stays the same across templates." />
+    <div className="stack" style={{ gap: 24 }}>
+      <Head title={t('design.title')} sub={t('design.sub')} />
 
       <div className="field">
-        <span className="field-label">Template</span>
-        <div className="option-grid">
-          {TEMPLATES.map(t => (
-            <button key={t.id} type="button" className="template-card" aria-pressed={d.template === t.id} onClick={() => ws.setDesign({ template: t.id })} title={t.note}>
-              <Thumbnail doc={{ ...sample, design: { ...d, template: t.id } }} />
-              <span className="template-name">
-                {t.label}
-                {t.atsSafe ? <span className="chip chip-ok" style={{ height: 18, fontSize: 10.5, padding: '0 6px' }}>ATS</span> : null}
-              </span>
-            </button>
-          ))}
-        </div>
-        <p className="field-help">{TEMPLATES.find(t => t.id === d.template)?.note}</p>
+        <span className="field-label">
+          <span>{t('design.template')}</span>
+          <span className="field-hint">{t(ownContent ? 'design.yours' : 'design.example')}</span>
+        </span>
+        {TEMPLATE_GROUPS.map(group => {
+          const items = TEMPLATES.filter(x => x.group === group);
+          return (
+            <section key={group} className="template-group" aria-label={t(`design.groups.${group}`)}>
+              <p className="template-group-title">{t(`design.groups.${group}`)}</p>
+              <div className="template-grid">
+                {items.map(x => (
+                  <button key={x.id} type="button" className="template-card" aria-pressed={d.template === x.id} onClick={() => ws.setDesign({ template: x.id })}>
+                    <Thumbnail doc={{ ...base, design: { ...d, template: x.id } }} />
+                    <span className="template-name">
+                      {t(`templates.${x.id}.label`)}
+                      {d.template === x.id && <span className="template-current"><Icon name="check" size={12} strokeWidth={2.5} />{t('design.current')}</span>}
+                    </span>
+                    <span className="template-for">{t(`templates.${x.id}.use`)}</span>
+                    {!x.atsSafe && <span className="template-cols">{t('design.columns')}</span>}
+                  </button>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+        {current && (
+          <div className={`template-about${current.atsSafe ? '' : ' warn'}`}>
+            <p><b>{t(`templates.${current.id}.label`)}.</b> {t(`templates.${current.id}.note`)}</p>
+          </div>
+        )}
+        <p className="field-help">{t('design.columnsNote')}</p>
       </div>
 
       <div className="field">
-        <span className="field-label">Accent colour</span>
+        <span className="field-label">{t('design.accent')}</span>
         <div className="swatches">
           {ACCENTS.map(c => (
-            <button key={c} type="button" className="swatch" style={{ background: c }} aria-pressed={d.accent === c} aria-label={`Accent ${c}`} onClick={() => ws.setDesign({ accent: c })} />
+            <button key={c} type="button" className="swatch" style={{ background: c }} aria-pressed={d.accent === c} aria-label={t('design.accentAria', { c })} onClick={() => ws.setDesign({ accent: c })} />
           ))}
-          <label className="swatch swatch-custom" aria-pressed={customAccent} style={customAccent ? { background: d.accent } : undefined} title="Custom colour">
+          <label className="swatch swatch-custom" aria-pressed={customAccent} style={customAccent ? { background: d.accent } : undefined} title={t('design.custom')}>
             {!customAccent && <Icon name="plus" size={14} />}
-            <input type="color" value={d.accent} onChange={e => ws.setDesign({ accent: e.target.value })} aria-label="Custom accent colour" />
+            <input type="color" value={d.accent} onChange={e => ws.setDesign({ accent: e.target.value })} aria-label={t('design.custom')} />
           </label>
         </div>
       </div>
 
       <div className="field">
-        <span className="field-label">Typeface</span>
-        <div className="segmented" role="group" aria-label="Typeface">
+        <span className="field-label"><span>{t('design.typeface')}</span><span className="field-hint">{t('design.typefaceHint')}</span></span>
+        <div className="segmented" role="group" aria-label={t('design.typeface')}>
           {FONTS.map(f => (
             <button key={f.id} type="button" aria-pressed={d.font === f.id} onClick={() => ws.setDesign({ font: f.id })}>{f.label}</button>
           ))}
@@ -600,13 +722,13 @@ function DesignSection({ ws }: { ws: Workspace }) {
       </div>
 
       <div className="field">
-        <span className="field-label">Text size</span>
-        <div className="segmented" role="group" aria-label="Text size">
+        <span className="field-label">{t('design.size')}</span>
+        <div className="segmented" role="group" aria-label={t('design.size')}>
           {SIZES.map(s => (
-            <button key={s.id} type="button" aria-pressed={d.size === s.id} onClick={() => ws.setDesign({ size: s.id })}>{s.label}</button>
+            <button key={s.id} type="button" aria-pressed={d.size === s.id} onClick={() => ws.setDesign({ size: s.id })}>{t(`design.sizes.${s.id}`)}</button>
           ))}
         </div>
-        <p className="field-help">If the resume runs a few lines onto page two, try Small or the Compact template before cutting content.</p>
+        <p className="field-help">{t('design.sizeHelp')}</p>
       </div>
     </div>
   );

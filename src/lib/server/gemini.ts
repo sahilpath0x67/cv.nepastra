@@ -24,8 +24,11 @@ export type Schema =
   | { type: 'ARRAY'; items: Schema; description?: string }
   | { type: 'OBJECT'; properties: Record<string, Schema>; required?: string[]; description?: string };
 
+export type AIErrorCode = 'ai_down' | 'ai_busy' | 'ai_config' | 'ai_declined' | 'ai_empty';
+
 export class AIError extends Error {
-  constructor(message: string, readonly status: number, readonly publicMessage: string) {
+  /** `code` lets the client show the message in the user's language; `publicMessage` is the English fallback. */
+  constructor(message: string, readonly status: number, readonly publicMessage: string, readonly code: AIErrorCode = 'ai_busy') {
     super(message);
   }
 }
@@ -71,7 +74,7 @@ async function callOnce(model: string, key: string, opts: CallOptions): Promise<
       cache: 'no-store',
     });
   } catch (err) {
-    throw new AIError(`Network error calling ${model}: ${String(err)}`, 503, 'The AI service did not respond. Try again in a moment.');
+    throw new AIError(`Network error calling ${model}: ${String(err)}`, 503, 'The AI service did not respond. Try again in a moment.', 'ai_down');
   } finally {
     clearTimeout(timer);
   }
@@ -79,12 +82,12 @@ async function callOnce(model: string, key: string, opts: CallOptions): Promise<
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
     if (res.status === 400 && /API key/i.test(detail)) {
-      throw new AIError(`Invalid key: ${detail}`, 500, 'The AI service is misconfigured. The site owner needs to check the API key.');
+      throw new AIError(`Invalid key: ${detail}`, 500, 'The AI service is misconfigured. The site owner needs to check the API key.', 'ai_config');
     }
     if (res.status === 403) {
-      throw new AIError(`Forbidden: ${detail}`, 500, 'The AI service rejected the request. The site owner needs to check the API key.');
+      throw new AIError(`Forbidden: ${detail}`, 500, 'The AI service rejected the request. The site owner needs to check the API key.', 'ai_config');
     }
-    throw new AIError(`${model} returned ${res.status}: ${detail.slice(0, 500)}`, res.status, 'The AI service is busy. Try again in a minute.');
+    throw new AIError(`${model} returned ${res.status}: ${detail.slice(0, 500)}`, res.status, 'The AI service is busy. Try again in a minute.', 'ai_busy');
   }
 
   const data = (await res.json()) as {
@@ -93,7 +96,7 @@ async function callOnce(model: string, key: string, opts: CallOptions): Promise<
   };
 
   if (data.promptFeedback?.blockReason) {
-    throw new AIError(`Blocked: ${data.promptFeedback.blockReason}`, 422, 'The AI declined this request. Try rewording the text.');
+    throw new AIError(`Blocked: ${data.promptFeedback.blockReason}`, 422, 'The AI declined this request. Try rewording the text.', 'ai_declined');
   }
   const candidate = data.candidates?.[0];
   const text = (candidate?.content?.parts ?? [])
@@ -102,14 +105,14 @@ async function callOnce(model: string, key: string, opts: CallOptions): Promise<
     .join('')
     .trim();
   if (!text) {
-    throw new AIError(`Empty response (finishReason=${candidate?.finishReason})`, 502, 'The AI returned an empty answer. Try again.');
+    throw new AIError(`Empty response (finishReason=${candidate?.finishReason})`, 502, 'The AI returned an empty answer. Try again.', 'ai_empty');
   }
   return text;
 }
 
 async function call(opts: CallOptions): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new AIError('GEMINI_API_KEY is not set', 500, 'AI features are not configured on this server.');
+  if (!key) throw new AIError('GEMINI_API_KEY is not set', 500, 'AI features are not configured on this server.', 'ai_config');
 
   let last: unknown;
   for (const model of models()) {
@@ -124,7 +127,7 @@ async function call(opts: CallOptions): Promise<string> {
       throw err;
     }
   }
-  throw last instanceof AIError ? last : new AIError(String(last), 503, 'The AI service is unavailable right now. Try again later.');
+  throw last instanceof AIError ? last : new AIError(String(last), 503, 'The AI service is unavailable right now. Try again later.', 'ai_down');
 }
 
 function parseJSON<T>(raw: string): T {
@@ -135,7 +138,7 @@ function parseJSON<T>(raw: string): T {
     const start = text.search(/[[{]/);
     const end = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
     if (start >= 0 && end > start) return JSON.parse(text.slice(start, end + 1)) as T;
-    throw new AIError(`Unparseable JSON: ${text.slice(0, 300)}`, 502, 'The AI returned a malformed answer. Try again.');
+    throw new AIError(`Unparseable JSON: ${text.slice(0, 300)}`, 502, 'The AI returned a malformed answer. Try again.', 'ai_empty');
   }
 }
 

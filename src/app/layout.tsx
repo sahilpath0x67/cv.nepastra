@@ -1,9 +1,15 @@
 import type { Metadata, Viewport } from 'next';
-import { EB_Garamond, IBM_Plex_Sans, Source_Serif_4 } from 'next/font/google';
+import { EB_Garamond, Geist, IBM_Plex_Sans, Noto_Sans_Devanagari, Source_Serif_4 } from 'next/font/google';
 import { themeScript } from '@/components/ThemeToggle';
+import { I18nProvider } from '@/lib/i18n/I18nProvider';
 import './globals.css';
 import './resume.css';
 
+// Interface font. Deliberately not one of the resume typefaces below, so the app's chrome never looks like part of the page.
+const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
+// Devanagari for the Nepali and Hindi interface. Geist has no Devanagari, so the browser falls back to this per character.
+const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], variable: '--font-deva', display: 'swap', preload: false });
+// Resume typefaces (chosen per resume in Design).
 const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' });
 const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-source-serif', display: 'swap' });
 const garamond = EB_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-garamond', display: 'swap' });
@@ -11,14 +17,14 @@ const garamond = EB_Garamond({ subsets: ['latin'], weight: ['400', '500', '600',
 const SITE_URL = (process.env.NEXT_PUBLIC_URL || 'https://cv.nepastra.com').replace(/\/+$/, '');
 const TITLE = 'NepAstra CV: free resume builder with honest AI editing';
 const DESCRIPTION =
-  'Free resume and CV builder by NepAstra. Clean ATS-friendly templates, honest review checks, and AI editing that is not allowed to invent facts or use stock phrases. Export PDF and Word.';
+  'Free resume and CV builder by NepAstra, in English, Nepali and Hindi. Printable templates, specific review checks, and AI editing that can’t invent facts. Export PDF and Word.';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: TITLE, template: '%s · NepAstra CV' },
   description: DESCRIPTION,
   applicationName: 'NepAstra CV',
-  keywords: ['resume builder', 'CV builder', 'ATS resume', 'cover letter', 'resume Nepal', 'CV maker Nepal', 'NepAstra'],
+  keywords: ['resume builder', 'CV builder', 'cover letter', 'resume Nepal', 'CV maker Nepal', 'बायोडाटा', 'NepAstra'],
   alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
@@ -38,18 +44,20 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#18191c' },
+    { media: '(prefers-color-scheme: light)', color: '#fbfcfd' },
+    { media: '(prefers-color-scheme: dark)', color: '#161c24' },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${plex.variable} ${serif.variable} ${garamond.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${deva.variable} ${plex.variable} ${serif.variable} ${garamond.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <I18nProvider>{children}</I18nProvider>
+      </body>
     </html>
   );
 }

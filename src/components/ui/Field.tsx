@@ -9,9 +9,11 @@ interface Base {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  /** Name used to focus this input from Coach and Review ("field:<name>"). */
+  field?: string;
 }
 
-export function TextField({ label, hint, help, value, onChange, placeholder, type = 'text', autoComplete, inputMode }: Base & {
+export function TextField({ label, hint, help, value, onChange, placeholder, field, type = 'text', autoComplete, inputMode }: Base & {
   type?: string;
   autoComplete?: string;
   inputMode?: 'text' | 'email' | 'tel' | 'url';
@@ -27,6 +29,7 @@ export function TextField({ label, hint, help, value, onChange, placeholder, typ
         id={id}
         aria-describedby={help ? `${id}-help` : undefined}
         className="input"
+        data-field={field}
         type={type}
         value={value}
         placeholder={placeholder}
@@ -41,7 +44,7 @@ export function TextField({ label, hint, help, value, onChange, placeholder, typ
 }
 
 /** Textarea that grows with its content. */
-export function AreaField({ label, hint, help, value, onChange, placeholder, minRows = 3 }: Base & { minRows?: number }) {
+export function AreaField({ label, hint, help, value, onChange, placeholder, field, minRows = 3 }: Base & { minRows?: number }) {
   const id = useId();
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
@@ -61,6 +64,7 @@ export function AreaField({ label, hint, help, value, onChange, placeholder, min
         aria-describedby={help ? `${id}-help` : undefined}
         ref={ref}
         className="textarea"
+        data-field={field}
         rows={minRows}
         value={value}
         placeholder={placeholder}

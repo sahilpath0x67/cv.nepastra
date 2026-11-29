@@ -21,7 +21,7 @@ function clientIp(req: Request): string {
   return req.headers.get('x-real-ip') || 'local';
 }
 
-function consume(ip: string): { ok: true } | { ok: false; retryAfter: number; message: string } {
+function consume(ip: string): { ok: true } | { ok: false; retryAfter: number; message: string; code: 'rate_day' | 'rate_minute'; n: number } {
   const now = Date.now();
   let b = buckets.get(ip);
   if (!b) {
@@ -33,11 +33,11 @@ function consume(ip: string): { ok: true } | { ok: false; retryAfter: number; me
 
   if (b.day.count >= PER_DAY) {
     const hours = Math.ceil((b.day.resetAt - now) / 3_600_000);
-    return { ok: false, retryAfter: Math.ceil((b.day.resetAt - now) / 1000), message: `Daily AI limit reached. It resets in about ${hours} hour${hours === 1 ? '' : 's'}.` };
+    return { ok: false, retryAfter: Math.ceil((b.day.resetAt - now) / 1000), message: `Daily AI limit reached. It resets in about ${hours} hour${hours === 1 ? '' : 's'}.`, code: 'rate_day', n: hours };
   }
   if (b.minute.count >= PER_MINUTE) {
     const secs = Math.ceil((b.minute.resetAt - now) / 1000);
-    return { ok: false, retryAfter: secs, message: `Too many requests. Try again in ${secs} seconds.` };
+    return { ok: false, retryAfter: secs, message: `Too many requests. Try again in ${secs} seconds.`, code: 'rate_minute', n: secs };
   }
   b.minute.count++;
   b.day.count++;
@@ -52,7 +52,12 @@ function consume(ip: string): { ok: true } | { ok: false; retryAfter: number; me
 
 const MAX_BODY = 64 * 1024;
 
-export class BadRequest extends Error {}
+/** `code` is a stable id the client translates; the message is the English fallback. */
+export class BadRequest extends Error {
+  constructor(message: string, readonly code = 'invalid') {
+    super(message);
+  }
+}
 
 function sameOrigin(req: Request): boolean {
   const origin = req.headers.get('origin');
@@ -74,31 +79,31 @@ export function json(data: unknown, status = 200, headers: Record<string, string
  */
 export function aiRoute<In, Out>(validate: (body: unknown) => In, handler: (input: In) => Promise<Out>) {
   return async function POST(req: Request) {
-    if (!sameOrigin(req)) return json({ error: 'Cross-origin requests are not allowed.' }, 403);
+    if (!sameOrigin(req)) return json({ error: 'Cross-origin requests are not allowed.', code: 'cross_origin' }, 403);
 
     const raw = await req.text();
-    if (raw.length > MAX_BODY) return json({ error: 'That is too much text. Shorten it and try again.' }, 413);
+    if (raw.length > MAX_BODY) return json({ error: 'That is too much text. Shorten it and try again.', code: 'too_long' }, 413);
 
     let input: In;
     try {
       input = validate(JSON.parse(raw));
     } catch (err) {
-      return json({ error: err instanceof BadRequest ? err.message : 'Invalid request.' }, 400);
+      return json(err instanceof BadRequest ? { error: err.message, code: err.code } : { error: 'Invalid request.', code: 'invalid' }, 400);
     }
 
     const limit = consume(clientIp(req));
-    if (!limit.ok) return json({ error: limit.message }, 429, { 'Retry-After': String(limit.retryAfter) });
+    if (!limit.ok) return json({ error: limit.message, code: limit.code, n: limit.n }, 429, { 'Retry-After': String(limit.retryAfter) });
 
     try {
       return json(await handler(input));
     } catch (err) {
       if (err instanceof AIError) {
         console.error('[ai]', err.message);
-        return json({ error: err.publicMessage }, err.status === 429 ? 503 : err.status >= 500 ? 502 : err.status);
+        return json({ error: err.publicMessage, code: err.code }, err.status === 429 ? 503 : err.status >= 500 ? 502 : err.status);
       }
-      if (err instanceof BadRequest) return json({ error: err.message }, 400);
+      if (err instanceof BadRequest) return json({ error: err.message, code: err.code }, 400);
       console.error('[ai] unexpected', err);
-      return json({ error: 'Something went wrong on our side. Try again.' }, 500);
+      return json({ error: 'Something went wrong on our side. Try again.', code: 'server' }, 500);
     }
   };
 }

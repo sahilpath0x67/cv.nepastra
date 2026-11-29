@@ -1,4 +1,4 @@
-export type TemplateId = 'standard' | 'modern' | 'executive' | 'compact' | 'sidebar';
+export type TemplateId = 'standard' | 'modern' | 'technical' | 'graduate' | 'executive' | 'compact' | 'banner' | 'photo' | 'timeline' | 'sidebar';
 export type FontId = 'serif' | 'sans' | 'garamond';
 export type SizeId = 'sm' | 'md' | 'lg';
 

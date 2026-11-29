@@ -2,38 +2,53 @@
 
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { postAI } from '@/lib/ai/client';
 import type { CoverLetterResult, LetterTone, LinkedInResult, PolishScope, RewriteResult } from '@/lib/ai/contract';
+import type { Design } from '@/lib/resume/types';
 import { buildChanges, type Change } from '@/lib/ai/proposals';
 import { mergeDrafts, useLinkedInDrafts } from '@/lib/ai/useLinkedInDrafts';
 import { deleteSaved, listSaved, upsertSaved, useUser, type SavedResume } from '@/lib/cloud';
 import { downloadDocx, downloadLetterDocx } from '@/lib/export/docx';
 import { downloadBackup, fileBase, readBackup, saveBlob, toPlainText } from '@/lib/export/files';
 import { auth } from '@/lib/firebase';
+import { useI18n } from '@/lib/i18n/I18nProvider';
+import { LOCALES } from '@/lib/i18n/locales';
+import { errorText, issueTexts } from '@/lib/i18n/text';
+import { coachActions, coachStatus, PATH_IDS, type CoachGo, type PathId } from '@/lib/resume/coach';
+import { matchJob } from '@/lib/resume/match';
 import { emptyDoc, forAI, isBlank, lines, matchableText, sampleDoc, uid } from '@/lib/resume/model';
+import { DEFAULT_LAYOUT, pageFit, type PageLayout } from '@/lib/resume/pages';
+import { resumeProgress, sectionProgress } from '@/lib/resume/progress';
 import { review, type Finding, type Section } from '@/lib/resume/review';
 import { useDismissed } from '@/lib/resume/useDismissed';
 import { useWorkspace } from '@/lib/resume/useWorkspace';
 import { Editor } from './editor/Editor';
+import { CoachPanel } from './panels/CoachPanel';
 import { JobPanel, type JobState } from './panels/JobPanel';
 import type { DraftTarget } from './panels/LinkedInDrafts';
 import { LettersPanel } from './panels/LettersPanel';
 import { ProposalDialog } from './panels/ProposalDialog';
 import { ReviewPanel } from './panels/ReviewPanel';
 import { SavedPanel } from './panels/SavedPanel';
-import { Preview } from './preview/Preview';
+import { Preview, type Zoom } from './preview/Preview';
 import { ResumeDocument } from './preview/ResumeDocument';
 import { BrandMark, Icon, type IconName } from './ui/Icon';
 import { Dialog, Menu, MenuItem, ToastProvider, useToast } from './ui/Overlay';
+import { Resizer } from './ui/Resizer';
+import { reveal } from './ui/reveal';
 import { TabList, tabPanelProps } from './ui/Tabs';
 import { useTheme } from './ThemeToggle';
 
-const ignorePages = () => {};
-
-type SideTab = 'preview' | 'review' | 'job' | 'letters' | 'saved';
+type SideTab = 'preview' | 'coach' | 'review' | 'job' | 'letters' | 'saved';
 const JOB_KEY = 'nepastra-cv:job';
+/** Chosen starter guide. Kept in this browser, not in the resume, so exports and saved copies are unchanged. */
+const PATH_KEY = 'nepastra-cv:path';
+/** Preview zoom, a per-browser convenience. */
+const ZOOM_KEY = 'nepastra-cv:zoom';
+/** Editor column width chosen with the divider. */
+const LAYOUT_KEY = 'nepastra-cv:layout';
 
 export default function BuilderRoot() {
   return (
@@ -45,7 +60,9 @@ export default function BuilderRoot() {
 
 function Builder() {
   const toast = useToast();
-  const onStorageError = useCallback((m: string) => toast(m, { tone: 'error', ms: 9000 }), [toast]);
+  const { t, locale, setLocale } = useI18n();
+  const storageMessage = t('toast.storage');
+  const onStorageError = useCallback(() => toast(storageMessage, { tone: 'error', ms: 9000 }), [toast, storageMessage]);
   const ws = useWorkspace(onStorageError);
   const { doc } = ws;
   const { user, ready: authReady } = useUser();
@@ -55,8 +72,46 @@ function Builder() {
   const [side, setSide] = useState<SideTab>('preview');
   const [mobileView, setMobileView] = useState<'edit' | 'side'>('edit');
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
-  const [pages, setPages] = useState(1);
-  const [zoom, setZoom] = useState<'fit' | 'actual'>('fit');
+  const [layout, setLayout] = useState<PageLayout>(DEFAULT_LAYOUT);
+  const pages = layout.pages;
+  const onLayout = useCallback((l: PageLayout) => {
+    setLayout(prev => (prev.pages === l.pages && prev.fill === l.fill && prev.lastPageLines === l.lastPageLines ? prev : l));
+  }, []);
+  const [path, setPathState] = useState<PathId | null>(null);
+  const [zoom, setZoomState] = useState<Zoom>('width');
+  const setZoom = (z: Zoom) => {
+    setZoomState(z);
+    try { localStorage.setItem(ZOOM_KEY, z); } catch { /* ignore */ }
+  };
+  useEffect(() => {
+    try {
+      const z = localStorage.getItem(ZOOM_KEY);
+      if (z === 'width' || z === 'page' || z === 'actual') setZoomState(z);
+    } catch { /* ignore */ }
+  }, []);
+  /**
+   * Example preview: a sample resume in the user's chosen design, shown only in
+   * the preview and never written to their document. "auto" shows it while the
+   * resume is blank; the toggle sets it on or off explicitly.
+   */
+  const [exampleMode, setExampleMode] = useState<'auto' | 'on' | 'off'>('auto');
+
+  /* ── Resizable columns ── */
+  const [editorW, setEditorW] = useState<number | null>(null);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
+      if (typeof saved?.editor === 'number') setEditorW(saved.editor);
+    } catch { /* ignore */ }
+  }, []);
+  const saveEditorW = (px: number) => {
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ editor: px })); } catch { /* ignore */ }
+  };
+  const resetLayout = () => {
+    setEditorW(null);
+    try { localStorage.removeItem(LAYOUT_KEY); } catch { /* ignore */ }
+    toast(t('layout.reset'));
+  };
 
   const [job, setJob] = useState<JobState>({ description: '', company: '', recipient: '', ignored: [] });
   const [aiBusy, setAiBusy] = useState<string | null>(null);
@@ -73,7 +128,9 @@ function Builder() {
   const importRef = useRef<HTMLInputElement>(null);
   const exportBtn = useRef<HTMLButtonElement>(null);
   const moreBtn = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState<'export' | 'more' | null>(null);
+  const toolsBtn = useRef<HTMLButtonElement>(null);
+  const langBtn = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<'export' | 'more' | 'tools' | 'lang' | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   /* ── Job ad persistence ── */
@@ -87,12 +144,27 @@ function Builder() {
     } catch { /* ignore */ }
   }, []);
   useEffect(() => {
-    const t = setTimeout(() => { try { localStorage.setItem(JOB_KEY, JSON.stringify(job)); } catch { /* ignore */ } }, 400);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => { try { localStorage.setItem(JOB_KEY, JSON.stringify(job)); } catch { /* ignore */ } }, 400);
+    return () => clearTimeout(timer);
   }, [job]);
 
+  /* ── Starter guide persistence ── */
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PATH_KEY);
+      if (raw && PATH_IDS.includes(raw as PathId)) setPathState(raw as PathId);
+    } catch { /* ignore */ }
+  }, []);
+  const setPath = (next: PathId | null) => {
+    setPathState(next);
+    try {
+      if (next) localStorage.setItem(PATH_KEY, next);
+      else localStorage.removeItem(PATH_KEY);
+    } catch { /* ignore */ }
+  };
+
   /* ── Review ── */
-  const findings = useMemo(() => review(doc, pages), [doc, pages]);
+  const findings = useMemo(() => review(doc, pages, t), [doc, pages, t]);
   const { dismissed, dismiss, restore, restoreAll } = useDismissed(doc.id);
   // Dismissed findings stay listed in the panel but no longer count in the badges.
   const active = useMemo(() => findings.filter(f => !dismissed.has(f.id)), [findings, dismissed]);
@@ -129,10 +201,11 @@ function Builder() {
     try {
       setSaved(await listSaved(user.uid));
     } catch {
-      setSavedError('Could not load your saved resumes.');
+      setSavedError(t('toast.loadSavedFailed'));
     } finally {
       setSavedLoading(false);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
   useEffect(() => { refreshSaved(); }, [refreshSaved]);
 
@@ -143,7 +216,7 @@ function Builder() {
     const fingerprint = `${doc.updatedAt}:${ws.letter.length}`;
     if (fingerprint === lastSynced.current) return;
     setCloud('syncing');
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       try {
         await upsertSaved(user, doc, ws.letter);
         lastSynced.current = fingerprint;
@@ -153,7 +226,7 @@ function Builder() {
         setCloud('error');
       }
     }, 2500);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [doc, ws.letter, user, isLinked]);
 
   const saveToAccount = async () => {
@@ -163,9 +236,9 @@ function Builder() {
       await upsertSaved(user, doc, ws.letter);
       await refreshSaved();
       setCloud('synced');
-      toast('Saved to your account. Changes now sync automatically.');
+      toast(t('toast.savedAccount'));
     } catch (e) {
-      toast((e as Error).message || 'Could not save.', { tone: 'error' });
+      toast(errorText(t, e, 'toast.saveFailed'), { tone: 'error' });
     } finally {
       setSavingNow(false);
     }
@@ -176,18 +249,18 @@ function Builder() {
     lastSynced.current = `${item.doc.updatedAt}:${item.coverLetter.length}`;
     setSide('preview');
     setMobileView('edit');
-    toast(`Opened "${item.label}".`, { action: { label: 'Undo', run: ws.undo } });
+    toast(t('toast.opened', { name: item.label }), { action: { label: t('common.undo'), run: ws.undo } });
   };
 
   const duplicateSaved = async (item: SavedResume) => {
     if (!user) return;
-    const copy = { ...item.doc, id: uid(), label: `${item.label} (copy)` };
+    const copy = { ...item.doc, id: uid(), label: t('toast.copySuffix', { name: item.label }) };
     try {
       await upsertSaved(user, copy, item.coverLetter);
       await refreshSaved();
-      toast(`Created "${copy.label}".`);
+      toast(t('toast.duplicated', { name: copy.label }));
     } catch (e) {
-      toast((e as Error).message || 'Could not duplicate.', { tone: 'error' });
+      toast(errorText(t, e, 'toast.saveFailed'), { tone: 'error' });
     }
   };
 
@@ -199,10 +272,72 @@ function Builder() {
     try {
       await deleteSaved(user.uid, item.id);
       setSaved(list => list.filter(s => s.id !== item.id));
-      toast(`Deleted "${item.label}" from your account.`);
+      toast(t('toast.deletedSaved', { name: item.label }));
     } catch {
-      toast('Could not delete. Try again.', { tone: 'error' });
+      toast(t('toast.deleteFailed'), { tone: 'error' });
     }
+  };
+
+  /* ── Coach ── */
+  const progress = useMemo(() => resumeProgress(doc, t), [doc, t]);
+  const sections = useMemo(() => sectionProgress(doc, t), [doc, t]);
+  const essentialsDone = progress.done === progress.total;
+  const fit = useMemo(() => pageFit(layout, doc, essentialsDone, t), [layout, doc, essentialsDone, t]);
+  const hasJobAd = job.description.trim().length > 80;
+  // Only worked out while the Coach is showing; Job match computes its own.
+  const coverage = useMemo(
+    () => (side === 'coach' && hasJobAd ? matchJob(job.description, matchableText(doc), { company: job.company, ignored: job.ignored }).coverage : null),
+    [side, hasJobAd, job.description, job.company, job.ignored, doc],
+  );
+  const actions = useMemo(
+    () => coachActions({ doc, progress, findings: active, fit, path, hasJobAd, signedIn: !!user, savedToAccount: isLinked, t }),
+    [doc, progress, active, fit, path, hasJobAd, user, isLinked, t],
+  );
+  const coach = coachStatus(progress, mustFix, worth, fit, t);
+
+  const showPageFit = () => {
+    setSide('coach');
+    setMobileView('side');
+    requestAnimationFrame(() => setTimeout(() => {
+      const el = document.getElementById('coach-page-fit');
+      if (!el) return;
+      reveal(el);
+      el.focus({ preventScroll: true });
+    }, 0));
+  };
+
+  const coachGo = (go: CoachGo) => {
+    switch (go.to) {
+      case 'edit':
+        setSection(go.section);
+        if (go.target) setFocus({ id: go.target, nonce: Date.now() });
+        setMobileView('edit');
+        break;
+      case 'finding':
+        goToFinding(go.finding);
+        break;
+      case 'side':
+        if (go.tab === 'linkedin' || go.tab === 'letters') setLettersTab(go.tab === 'linkedin' ? 'linkedin' : 'letter');
+        showSide(go.tab === 'linkedin' ? 'letters' : go.tab);
+        break;
+      case 'page-fit':
+        showPageFit();
+        break;
+      case 'export':
+        setMenu('export');
+        break;
+      case 'save':
+        if (user) saveToAccount();
+        else showSide('saved');
+        break;
+    }
+  };
+
+  /** Layout-only change from the Coach (template or text size). Content is never touched; one click undoes it. */
+  const changeDesign = (patch: Partial<Design>, label: string) => {
+    ws.checkpoint();
+    ws.setDesign(patch);
+    toast(t('design.switched', { name: label }), { action: { label: t('common.undo'), run: ws.undo } });
   };
 
   /* ── AI ── */
@@ -213,11 +348,11 @@ function Builder() {
     setAiBusy(key);
     try {
       const result = await postAI<RewriteResult>('polish', { resume: resumeForAI(), scope });
-      const changes = buildChanges(doc, result);
-      if (!changes.length) toast('No changes suggested. The text is already clear, or there is not enough detail to work with.');
-      else setProposal({ title: scope.kind === 'all' ? 'Suggested edits' : 'Suggested rewrite', changes });
+      const changes = buildChanges(doc, result, t);
+      if (!changes.length) toast(t('toast.noChanges'));
+      else setProposal({ title: t(scope.kind === 'all' ? 'proposal.titleAll' : 'proposal.titleOne'), changes });
     } catch (e) {
-      toast((e as Error).message, { tone: 'error' });
+      toast(errorText(t, e), { tone: 'error' });
     } finally {
       setAiBusy(null);
     }
@@ -228,16 +363,16 @@ function Builder() {
     try {
       const result = await postAI<RewriteResult>('tailor', { resume: resumeForAI(), jobDescription: job.description });
       setMissingFromAI(result.missingKeywords ?? []);
-      const changes = buildChanges(doc, result);
+      const changes = buildChanges(doc, result, t);
       setProposal({
-        title: `Tailor for ${job.company || 'this job'}`,
+        title: t('proposal.titleTailor', { company: job.company || t('proposal.thisJob') }),
         changes,
         notes: result.missingKeywords?.length
-          ? [`The job also asks for: ${result.missingKeywords.join(', ')}. These were not added, because your resume doesn't mention them. Add any that are true in your own words.`]
+          ? [t('proposal.tailorNote', { list: t.join(result.missingKeywords.map(k => `“${k}”`)) })]
           : undefined,
       });
     } catch (e) {
-      toast((e as Error).message, { tone: 'error' });
+      toast(errorText(t, e), { tone: 'error' });
     } finally {
       setAiBusy(null);
     }
@@ -247,7 +382,7 @@ function Builder() {
     ws.checkpoint();
     ws.update(d => accepted.reduce((acc, c) => c.apply(acc), d));
     setProposal(null);
-    toast(`Applied ${accepted.length} change${accepted.length === 1 ? '' : 's'}.`, { action: { label: 'Undo', run: ws.undo } });
+    toast(t.n('toast.applied', accepted.length), { action: { label: t('common.undo'), run: ws.undo } });
   };
 
   const runLetter = async (tone: LetterTone) => {
@@ -260,10 +395,10 @@ function Builder() {
       const greeting = `Dear ${job.recipient.trim() || 'Hiring Manager'},`;
       const signoff = `Kind regards,\n${doc.profile.name || ''}`.trim();
       ws.setLetter(`${greeting}\n\n${result.body}\n\n${signoff}`);
-      setLetterFlags(result.flags);
-      if (previous.trim()) toast('New draft written.', { action: { label: 'Restore previous', run: () => ws.setLetter(previous) } });
+      setLetterFlags(result.issues ? issueTexts(t, result.issues) : result.flags);
+      if (previous.trim()) toast(t('toast.newDraft'), { action: { label: t('toast.restorePrevious'), run: () => ws.setLetter(previous) } });
     } catch (e) {
-      toast((e as Error).message, { tone: 'error' });
+      toast(errorText(t, e), { tone: 'error' });
     } finally {
       setAiBusy(null);
     }
@@ -284,14 +419,14 @@ function Builder() {
       });
       const replaced = previous.filter(d => result.drafts.some(r => r.part === d.part && r.angle === d.angle));
       linkedin.update(st => ({ ...st, drafts: mergeDrafts(st.drafts, result.drafts) }));
-      if (target && !result.drafts.length) toast('No new version came back. Try again.');
+      if (target && !result.drafts.length) toast(t('toast.noNewVersion'));
       else if (replaced.length) {
-        toast(target ? 'New version written.' : 'New drafts written.', {
-          action: { label: 'Restore previous', run: () => linkedin.update(st => ({ ...st, drafts: mergeDrafts(st.drafts, replaced) })) },
+        toast(t(target ? 'toast.newVersion' : 'toast.newDrafts'), {
+          action: { label: t('toast.restorePrevious'), run: () => linkedin.update(st => ({ ...st, drafts: mergeDrafts(st.drafts, replaced) })) },
         });
       }
     } catch (e) {
-      setLinkedinError({ message: (e as Error).message, target });
+      setLinkedinError({ message: errorText(t, e), target });
     } finally {
       setAiBusy(null);
     }
@@ -323,9 +458,9 @@ function Builder() {
     setMenu(null);
     try {
       await navigator.clipboard.writeText(toPlainText(doc));
-      toast('Resume copied as plain text. Paste it into application forms.');
+      toast(t('export.copiedText'));
     } catch {
-      toast('Copy failed. Use Download text instead.', { tone: 'error' });
+      toast(t('export.copyTextFailed'), { tone: 'error' });
     }
   };
 
@@ -334,9 +469,9 @@ function Builder() {
     try {
       const { doc: next, coverLetter } = await readBackup(file);
       ws.replace(next, coverLetter);
-      toast('Backup imported.', { action: { label: 'Undo', run: ws.undo } });
+      toast(t('toast.imported'), { action: { label: t('common.undo'), run: ws.undo } });
     } catch (e) {
-      toast((e as Error).message || 'Could not read that file.', { tone: 'error' });
+      toast(errorText(t, e, 'toast.backup.invalid'), { tone: 'error' });
     }
   };
 
@@ -346,53 +481,66 @@ function Builder() {
     setSection('profile');
     setLetterFlags([]);
     // LinkedIn drafts are stored per resume id, so the new resume starts empty and Undo brings the old ones back.
-    toast('Started a new resume.', { action: { label: 'Undo', run: ws.undo } });
+    toast(t('toast.newStarted'), { action: { label: t('common.undo'), run: ws.undo } });
   };
 
   /* ── Status ── */
   const status = (() => {
-    if (ws.localState === 'error') return { dot: 'pending', text: 'Not saved' };
+    if (ws.localState === 'error') return { dot: 'pending', text: t('top.notSaved') };
     if (isLinked) {
-      if (cloud === 'syncing') return { dot: 'pending', text: 'Syncing' };
-      if (cloud === 'error') return { dot: 'pending', text: 'Sync failed' };
-      return { dot: '', text: 'Synced' };
+      if (cloud === 'syncing') return { dot: 'pending', text: t('top.syncing') };
+      if (cloud === 'error') return { dot: 'pending', text: t('top.syncFailed') };
+      return { dot: '', text: t('top.synced') };
     }
-    return { dot: ws.localState === 'pending' ? 'pending' : '', text: 'Saved in browser' };
+    return { dot: ws.localState === 'pending' ? 'pending' : '', text: t('top.savedLocal') };
   })();
 
   const showSide = (tab: SideTab) => { setSide(tab); setMobileView('side'); };
+  const openDesign = () => { setSection('design'); setMobileView('edit'); };
+  const startWithName = () => coachGo({ to: 'edit', section: 'profile', target: 'field:name' });
+  const blank = isBlank(doc);
+  const showExample = exampleMode === 'on' || (exampleMode === 'auto' && blank);
+  const exampleDoc = useMemo(() => ({ ...sampleDoc(), design: doc.design }), [doc.design]);
+  const templateName = t(`templates.${doc.design.template}.label`);
   const canPolish = !!doc.profile.summary.trim() || doc.experience.some(e => lines(e.bullets).length > 0);
   const initials = (user?.displayName || user?.email || '?').trim()[0]?.toUpperCase();
 
   const SIDE_TABS: { id: SideTab; label: string; short: string; icon: IconName }[] = [
-    { id: 'preview', label: 'Preview', short: 'Preview', icon: 'eye' },
-    { id: 'review', label: 'Review', short: 'Review', icon: 'listCheck' },
-    { id: 'job', label: 'Job match', short: 'Job', icon: 'target' },
-    { id: 'letters', label: 'Letters & LinkedIn', short: 'Letters', icon: 'mail' },
-    { id: 'saved', label: 'Saved', short: 'Saved', icon: 'folder' },
+    { id: 'preview', label: t('views.preview'), short: t('views.preview'), icon: 'eye' },
+    { id: 'coach', label: t('views.coach'), short: t('views.coach'), icon: 'compass' },
+    { id: 'review', label: t('views.review'), short: t('views.review'), icon: 'listCheck' },
+    { id: 'job', label: t('views.job'), short: t('views.jobShort'), icon: 'target' },
+    { id: 'letters', label: t('views.letters'), short: t('views.lettersShort'), icon: 'mail' },
+    { id: 'saved', label: t('views.saved'), short: t('views.saved'), icon: 'folder' },
   ];
+  const currentLocale = LOCALES.find(l => l.id === locale) ?? LOCALES[0];
+  /** On phones, these live behind "More" in the bottom bar. */
+  const MORE_TABS: SideTab[] = ['job', 'letters', 'saved'];
+  const reviewBadge = mustFix + worth > 0
+    ? <span className={`tab-count ${mustFix ? 'danger' : 'warn'}`}><span aria-hidden="true">{t.num(mustFix + worth)}</span><span className="sr-only">, {t.n('views.toFix', mustFix + worth)}</span></span>
+    : undefined;
 
   // Spoken while an AI request runs; the result is announced by its toast or dialog.
   const busyMessage = !aiBusy ? ''
-    : aiBusy === 'all' ? 'Editing the whole resume. This can take a little while.'
-    : aiBusy === 'summary' ? 'Working on the summary.'
-    : aiBusy.startsWith('experience:') || aiBusy.startsWith('project:') ? 'Rewriting the bullets.'
-    : aiBusy === 'tailor' ? 'Tailoring the resume to the job.'
-    : aiBusy === 'letter' ? 'Writing the cover letter.'
-    : aiBusy === 'linkedin' ? 'Writing LinkedIn drafts.'
-    : aiBusy.startsWith('linkedin:') ? 'Writing another version of the draft.'
-    : 'Working.';
+    : aiBusy === 'all' ? t('busy.all')
+    : aiBusy === 'summary' ? t('busy.summary')
+    : aiBusy.startsWith('experience:') || aiBusy.startsWith('project:') ? t('busy.bullets')
+    : aiBusy === 'tailor' ? t('busy.tailor')
+    : aiBusy === 'letter' ? t('busy.letter')
+    : aiBusy === 'linkedin' ? t('busy.linkedin')
+    : aiBusy.startsWith('linkedin:') ? t('busy.linkedinOne')
+    : t('busy.other');
 
   if (!ws.ready) return <div className="app" aria-busy="true" />;
 
   return (
     <div className="app">
-      <a className="skip-link" href="#editor">Skip to editor</a>
+      <a className="skip-link" href="#editor-column">{t('top.skip')}</a>
       <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={e => { importFile(e.target.files?.[0]); e.target.value = ''; }} />
 
       {/* ── Top bar ── */}
       <header className="topbar">
-        <Link href="/" className="brand" aria-label="NepAstra CV home">
+        <Link href="/" className="brand" aria-label={t('top.home')}>
           <BrandMark />
           <span className="brand-name"><b>Nep</b><i>Astra</i><span className="brand-sub"> CV</span></span>
         </Link>
@@ -401,57 +549,87 @@ function Builder() {
           className="doc-title"
           value={doc.label}
           onChange={e => ws.setText('label', e.target.value)}
-          aria-label="Resume name (only you see this)"
-          title="Resume name (only you see this)"
+          aria-label={t('top.docName')}
+          title={t('top.docName')}
           size={Math.max(8, Math.min(28, doc.label.length + 1))}
         />
         <span className="save-state hide-sm" aria-live="polite">
           <span className={`save-dot ${status.dot}`} />
-          {status.text}
+          <span className="save-text">{status.text}</span>
         </span>
-        <span className="spacer" />
 
-        <button type="button" className="btn btn-ghost btn-icon hide-sm" onClick={ws.undo} disabled={!ws.canUndo} aria-label="Undo last big change" title="Undo last big change (AI edits, deletions, imports)">
+        <nav className="topnav" aria-label={t('views.label')}>
+          <TabList
+            idPrefix="side"
+            label={t('views.label')}
+            selected={side}
+            onSelect={setSide}
+            items={SIDE_TABS.map(tab => ({
+              id: tab.id,
+              label: <><Icon name={tab.icon} size={15} className="topnav-icon" /><span className="topnav-long">{tab.label}</span><span className="topnav-short">{tab.short}</span></>,
+              badge: tab.id === 'review' ? reviewBadge : undefined,
+            }))}
+          />
+        </nav>
+
+        <button ref={langBtn} type="button" className="btn btn-ghost btn-sm lang-btn hide-sm" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
+          <Icon name="globe" size={15} />
+          <span>{currentLocale.native}</span>
+        </button>
+        <Menu anchor={langBtn} open={menu === 'lang'} onClose={closeMenu} label={t('lang.label')}>
+          <div className="menu-label">{t('lang.note')}</div>
+          {LOCALES.map(l => (
+            <MenuItem key={l.id} icon={l.id === locale ? 'check' : undefined} lang={l.tag} onSelect={() => { setMenu(null); setLocale(l.id); }}>{l.native}</MenuItem>
+          ))}
+        </Menu>
+
+        <button type="button" className="btn btn-ghost btn-icon hide-sm hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
           <Icon name="undo" />
         </button>
-        <button type="button" className="btn btn-ghost btn-icon hide-sm" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} title="Toggle theme">
+        <button type="button" className="btn btn-ghost btn-icon hide-sm hide-md" onClick={toggleTheme} aria-label={t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')} title={t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}>
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
 
-        <button ref={exportBtn} type="button" className="btn btn-primary" aria-label="Export" aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
+        <button ref={exportBtn} type="button" className="btn btn-primary" aria-label={t('top.export')} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
           <Icon name="download" />
-          <span className="hide-sm">Export</span>
+          <span className="hide-sm">{t('top.export')}</span>
         </button>
-        <Menu anchor={exportBtn} open={menu === 'export'} onClose={closeMenu} label="Export">
-          <MenuItem icon="printer" hint="Ctrl+P" onSelect={() => print('resume')}>PDF</MenuItem>
-          <MenuItem icon="fileText" onSelect={() => { setMenu(null); downloadDocx(doc).catch(() => toast('Word export failed.', { tone: 'error' })); }}>Word document</MenuItem>
-          <MenuItem icon="copy" onSelect={copyText}>Copy as plain text</MenuItem>
-          <MenuItem icon="file" onSelect={() => { setMenu(null); saveBlob(new Blob([toPlainText(doc)], { type: 'text/plain;charset=utf-8' }), `${fileBase(doc)}.txt`); }}>Plain text file</MenuItem>
+        <Menu anchor={exportBtn} open={menu === 'export'} onClose={closeMenu} label={t('top.export')}>
+          <MenuItem icon="printer" hint="Ctrl+P" onSelect={() => print('resume')}>{t('export.pdf')}</MenuItem>
+          <MenuItem icon="fileText" onSelect={() => { setMenu(null); downloadDocx(doc).catch(() => toast(t('common.wordFailed'), { tone: 'error' })); }}>{t('export.word')}</MenuItem>
+          <MenuItem icon="copy" onSelect={copyText}>{t('export.copyText')}</MenuItem>
+          <MenuItem icon="file" onSelect={() => { setMenu(null); saveBlob(new Blob([toPlainText(doc)], { type: 'text/plain;charset=utf-8' }), `${fileBase(doc)}.txt`); }}>{t('export.textFile')}</MenuItem>
           <div className="menu-sep" />
-          <MenuItem icon="download" onSelect={() => { setMenu(null); downloadBackup(doc, ws.letter); }}>Backup (.json)</MenuItem>
+          <MenuItem icon="download" onSelect={() => { setMenu(null); downloadBackup(doc, ws.letter); }}>{t('export.backup')}</MenuItem>
         </Menu>
 
-        <button ref={moreBtn} type="button" className="btn btn-ghost btn-icon" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label={user ? 'Account and more' : 'More'} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}>
+        <button ref={moreBtn} type="button" className="btn btn-ghost btn-icon" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label={t(user ? 'top.account' : 'top.more')} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}>
           {user ? <span className="avatar">{user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials}</span> : <Icon name="more" />}
         </button>
-        <Menu anchor={moreBtn} open={menu === 'more'} onClose={closeMenu} label="More">
-          {user && <div className="menu-label" style={{ textTransform: 'none', letterSpacing: 0, fontWeight: 500 }}>{user.email}</div>}
-          <MenuItem icon="plus" onSelect={() => { setMenu(null); if (isBlank(doc)) startNew(); else setConfirmNew(true); }}>New resume</MenuItem>
-          <MenuItem icon="fileText" onSelect={() => { setMenu(null); ws.replace(sampleDoc()); toast('Loaded the sample resume.', { action: { label: 'Undo', run: ws.undo } }); }}>Load sample</MenuItem>
-          <MenuItem icon="upload" onSelect={() => { setMenu(null); importRef.current?.click(); }}>Import backup</MenuItem>
-          <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>Saved resumes</MenuItem>
+        <Menu anchor={moreBtn} open={menu === 'more'} onClose={closeMenu} label={t('top.more')}>
+          {user && <div className="menu-label">{user.email}</div>}
+          <MenuItem icon="plus" onSelect={() => { setMenu(null); if (isBlank(doc)) startNew(); else setConfirmNew(true); }}>{t('menu.newResume')}</MenuItem>
+          <MenuItem icon="fileText" onSelect={() => { setMenu(null); ws.replace(sampleDoc()); toast(t('toast.exampleLoaded'), { action: { label: t('common.undo'), run: ws.undo } }); }}>{t('menu.example')}</MenuItem>
+          <MenuItem icon="upload" onSelect={() => { setMenu(null); importRef.current?.click(); }}>{t('menu.import')}</MenuItem>
+          <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>{t('menu.saved')}</MenuItem>
           <div className="menu-sep" />
-          <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>Undo last big change</MenuItem>
-          <MenuItem icon={theme === 'dark' ? 'sun' : 'moon'} onSelect={() => { setMenu(null); toggleTheme(); }}>{theme === 'dark' ? 'Light theme' : 'Dark theme'}</MenuItem>
+          <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
+          <MenuItem icon={theme === 'dark' ? 'sun' : 'moon'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}</MenuItem>
+          <MenuItem icon="layout" onSelect={() => { setMenu(null); resetLayout(); }} disabled={editorW === null}>{t('menu.resetLayout')}</MenuItem>
+          <div className="menu-sep" />
+          <div className="menu-label">{t('lang.label')}</div>
+          {LOCALES.map(l => (
+            <MenuItem key={l.id} icon={l.id === locale ? 'check' : 'globe'} lang={l.tag} onSelect={() => { setMenu(null); setLocale(l.id); }}>{l.native}</MenuItem>
+          ))}
           <div className="menu-sep" />
           {user
-            ? <MenuItem icon="logout" onSelect={() => { setMenu(null); signOut(auth); }}>Sign out</MenuItem>
-            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/'; }}>Sign in</MenuItem>}
+            ? <MenuItem icon="logout" onSelect={() => { setMenu(null); signOut(auth); }}>{t('menu.signOut')}</MenuItem>
+            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/'; }}>{t('menu.signIn')}</MenuItem>}
         </Menu>
       </header>
 
       {/* ── Workspace ── */}
-      <main className="workspace" data-view={mobileView} id="editor">
+      <main className="workspace" data-view={mobileView} id="editor" style={editorW ? ({ '--editor-w': `${editorW}px` } as CSSProperties) : undefined}>
         <Editor
           ws={ws}
           section={section}
@@ -462,33 +640,84 @@ function Builder() {
           onAI={runPolish}
           onImport={() => importRef.current?.click()}
           onOpenReview={() => showSide('review')}
+          sections={sections}
+          next={actions[0]}
+          onCoachGo={coachGo}
+          onOpenCoach={() => showSide('coach')}
         />
 
-        <section className="side" aria-label="Preview and tools">
-          <div className="side-bar">
-            <TabList
-              idPrefix="side"
-              label="Preview and tools"
-              selected={side}
-              onSelect={setSide}
-              items={SIDE_TABS.map(t => ({
-                id: t.id,
-                label: t.label,
-                badge: t.id === 'review' && mustFix + worth > 0
-                  ? <span className={`tab-count ${mustFix ? 'danger' : 'warn'}`}><span aria-hidden="true">{mustFix + worth}</span><span className="sr-only">, {mustFix + worth} to fix or improve</span></span>
-                  : undefined,
-              }))}
-            />
-            {side === 'preview' && (
-              <div className="segmented hide-sm" role="group" aria-label="Zoom">
-                <button type="button" aria-pressed={zoom === 'fit'} onClick={() => setZoom('fit')}>Fit</button>
-                <button type="button" aria-pressed={zoom === 'actual'} onClick={() => setZoom('actual')}>100%</button>
+        <Resizer width={editorW} onChange={setEditorW} onCommit={saveEditorW} onReset={resetLayout} />
+
+        <section className="side" aria-label={t('views.label')}>
+          {side === 'preview' && (
+            <div className="preview-bar">
+              {(!essentialsDone || exampleMode === 'on') && (
+                <button type="button" className="btn btn-sm btn-ghost" aria-pressed={showExample} onClick={() => setExampleMode(showExample ? 'off' : 'on')}>
+                  <Icon name="fileText" size={14} />
+                  {t(showExample ? 'preview.exampleOn' : 'preview.showExample')}
+                </button>
+              )}
+              {!showExample && (
+                <button type="button" className="fit-pill" data-tone={fit.tone} onClick={showPageFit} title={t('preview.fitTitle')}>
+                  <span className="fit-gauge" aria-hidden="true"><span style={{ width: `${pages === 1 ? Math.round(layout.fill * 100) : 100}%` }} /></span>
+                  <span className="sr-only">{t('preview.fitLabel')} </span>
+                  {fit.short}
+                </button>
+              )}
+              <span className="spacer" />
+              <button type="button" className="btn btn-sm" onClick={openDesign} title={t('preview.templateTitle')}>
+                <Icon name="layout" size={14} />
+                <span>{t('preview.template')}<span className="tpl-name">: {templateName}</span></span>
+              </button>
+              <div className="segmented" role="group" aria-label={t('preview.zoom')}>
+                <button type="button" aria-pressed={zoom === 'width'} onClick={() => setZoom('width')} title={t('preview.widthTitle')}>{t('preview.width')}</button>
+                <button type="button" aria-pressed={zoom === 'page'} onClick={() => setZoom('page')} title={t('preview.pageTitle')}>{t('preview.page')}</button>
+                <button type="button" aria-pressed={zoom === 'actual'} onClick={() => setZoom('actual')} title={t('preview.actualTitle')}>{t('preview.actual')}</button>
+              </div>
+            </div>
+          )}
+
+          <div className={`side-body${side === 'preview' ? ' is-preview' : ''}`} {...tabPanelProps('side', side)}>
+            {side === 'preview' && (showExample || blank) && (
+              <div className="preview-note" role="note">
+                <Icon name="info" size={18} className="preview-note-icon" />
+                <div className="preview-note-body">
+                  <p className="preview-note-title">{t(showExample ? 'preview.exampleTitle' : 'preview.emptyTitle')}</p>
+                  <p>{showExample ? t('preview.exampleBody', { name: templateName }) : t('preview.emptyBody')}</p>
+                  <div className="preview-note-actions">
+                    <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>
+                    <button type="button" className="btn btn-sm" onClick={openDesign}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
+                    {showExample
+                      ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('off')}>{t('preview.showMine')}</button>
+                      : <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('on')}>{t('preview.showExample2')}</button>}
+                  </div>
+                </div>
               </div>
             )}
-          </div>
-
-          <div className="side-body" {...tabPanelProps('side', side)}>
-            {side === 'preview' && <Preview doc={doc} zoom={zoom} onPages={ignorePages} />}
+            {side === 'preview' && (
+              <div className="preview-stage">
+                <Preview doc={showExample ? exampleDoc : doc} zoom={zoom} example={showExample} />
+              </div>
+            )}
+            {side === 'coach' && (
+              <CoachPanel
+                doc={doc}
+                status={coach}
+                actions={actions}
+                progress={progress}
+                sections={sections}
+                counts={counts}
+                mustFix={mustFix}
+                improve={worth}
+                fit={fit}
+                layout={layout}
+                coverage={coverage}
+                path={path}
+                onPath={setPath}
+                onGo={coachGo}
+                onDesign={changeDesign}
+              />
+            )}
             {side === 'review' && (
               <ReviewPanel
                 findings={findings}
@@ -523,14 +752,14 @@ function Builder() {
                 company={job.company}
                 aiBusy={aiBusy}
                 onWriteLetter={runLetter}
-                onDownloadLetter={() => downloadLetterDocx(doc, ws.letter).catch(() => toast('Word export failed.', { tone: 'error' }))}
+                onDownloadLetter={() => downloadLetterDocx(doc, ws.letter).catch(() => toast(t('common.wordFailed'), { tone: 'error' }))}
                 onPrintLetter={() => print('letter')}
                 linkedin={linkedin.state}
                 linkedinError={linkedinError}
                 resumeSource={linkedinSource}
                 onLinkedInNote={note => linkedin.update(st => ({ ...st, note }))}
-                onEditDraft={(t, text) => linkedin.update(st => ({ ...st, drafts: st.drafts.map(d => (d.part === t.part && d.angle === t.angle ? { ...d, text } : d)) }))}
-                onResetDraft={t => linkedin.update(st => ({ ...st, drafts: st.drafts.map(d => (d.part === t.part && d.angle === t.angle ? { ...d, text: d.original } : d)) }))}
+                onEditDraft={(target, text) => linkedin.update(st => ({ ...st, drafts: st.drafts.map(d => (d.part === target.part && d.angle === target.angle ? { ...d, text } : d)) }))}
+                onResetDraft={target => linkedin.update(st => ({ ...st, drafts: st.drafts.map(d => (d.part === target.part && d.angle === target.angle ? { ...d, text: d.original } : d)) }))}
                 onWriteLinkedIn={runLinkedIn}
                 onDismissLinkedInError={() => setLinkedinError(null)}
                 onGoToJob={() => setSide('job')}
@@ -561,22 +790,39 @@ function Builder() {
 
       {/* Off-screen measurer: keeps the page count right whichever view is showing. */}
       <div aria-hidden="true" style={{ position: 'fixed', left: -10000, top: 0, width: 900, visibility: 'hidden', pointerEvents: 'none' }}>
-        <Preview doc={doc} zoom="actual" onPages={setPages} />
+        <Preview doc={doc} zoom="actual" onLayout={onLayout} />
       </div>
 
       {/* ── Mobile nav ── */}
-      <nav className="mobile-nav" aria-label="Views" style={{ ['--cols' as string]: 5 }}>
+      <nav className="mobile-nav" aria-label={t('views.label')}>
         <button type="button" aria-current={mobileView === 'edit' ? 'page' : undefined} onClick={() => setMobileView('edit')}>
-          <Icon name="edit" size={20} />Edit
+          <Icon name="edit" size={20} />{t('views.edit')}
         </button>
-        {SIDE_TABS.filter(t => t.id !== 'saved').map(t => (
-          <button key={t.id} type="button" aria-current={mobileView === 'side' && side === t.id ? 'page' : undefined} onClick={() => showSide(t.id)}>
-            <Icon name={t.icon} size={20} />
-            {t.short}
-            {t.id === 'review' && mustFix > 0 && <><span className="dot" aria-hidden="true" /><span className="sr-only">, {mustFix} must fix</span></>}
+        {SIDE_TABS.filter(tab => !MORE_TABS.includes(tab.id)).map(tab => (
+          <button key={tab.id} type="button" aria-current={mobileView === 'side' && side === tab.id ? 'page' : undefined} onClick={() => showSide(tab.id)}>
+            <Icon name={tab.icon} size={20} />
+            {tab.short}
+            {tab.id === 'review' && mustFix > 0 && <><span className="dot" aria-hidden="true" /><span className="sr-only">, {t.n('views.mustFix', mustFix)}</span></>}
           </button>
         ))}
+        <button
+          ref={toolsBtn}
+          type="button"
+          aria-haspopup="menu"
+          aria-expanded={menu === 'tools'}
+          aria-current={mobileView === 'side' && MORE_TABS.includes(side) ? 'page' : undefined}
+          onClick={() => setMenu(m => (m === 'tools' ? null : 'tools'))}
+        >
+          <Icon name="grid" size={20} />
+          {mobileView === 'side' && MORE_TABS.includes(side) ? SIDE_TABS.find(tab => tab.id === side)?.short : t('views.more')}
+        </button>
       </nav>
+      <Menu anchor={toolsBtn} open={menu === 'tools'} onClose={closeMenu} label={t('views.moreTools')}>
+        <MenuItem icon="target" onSelect={() => { setMenu(null); showSide('job'); }}>{t('menu.jobTools')}</MenuItem>
+        <MenuItem icon="mail" onSelect={() => { setMenu(null); setLettersTab('letter'); showSide('letters'); }}>{t('menu.coverLetter')}</MenuItem>
+        <MenuItem icon="linkedin" onSelect={() => { setMenu(null); setLettersTab('linkedin'); showSide('letters'); }}>{t('menu.linkedin')}</MenuItem>
+        <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>{t('menu.saved')}</MenuItem>
+      </Menu>
 
       <p className="sr-only" role="status">{busyMessage}</p>
 
@@ -585,24 +831,24 @@ function Builder() {
       {confirmNew && (
         <Dialog
           small
-          title="Start a new resume?"
-          subtitle="The current one is replaced in this browser. Download a backup or save it to your account first if you want to keep it."
+          title={t('dialogs.newTitle')}
+          subtitle={t('dialogs.newSub')}
           onClose={() => setConfirmNew(false)}
-          footer={<><span className="spacer" /><button type="button" className="btn" onClick={() => setConfirmNew(false)}>Cancel</button><button type="button" className="btn btn-primary" onClick={startNew}>Start new</button></>}
+          footer={<><span className="spacer" /><button type="button" className="btn" onClick={() => setConfirmNew(false)}>{t('common.cancel')}</button><button type="button" className="btn btn-primary" onClick={startNew}>{t('dialogs.startNew')}</button></>}
         >
-          <p className="field-help">You can still undo this right after.</p>
+          <p className="field-help">{t('dialogs.newHint')}</p>
         </Dialog>
       )}
 
       {pendingDelete && (
         <Dialog
           small
-          title={`Delete "${pendingDelete.label}"?`}
-          subtitle="This removes it from your account. It can't be undone."
+          title={t('dialogs.deleteTitle', { name: pendingDelete.label })}
+          subtitle={t('dialogs.deleteSub')}
           onClose={() => setPendingDelete(null)}
-          footer={<><span className="spacer" /><button type="button" className="btn" onClick={() => setPendingDelete(null)}>Cancel</button><button type="button" className="btn btn-danger" onClick={confirmDelete}>Delete</button></>}
+          footer={<><span className="spacer" /><button type="button" className="btn" onClick={() => setPendingDelete(null)}>{t('common.cancel')}</button><button type="button" className="btn btn-danger" onClick={confirmDelete}>{t('common.delete')}</button></>}
         >
-          <p className="field-help">{pendingDelete.id === doc.id ? 'The copy open in the editor stays in this browser.' : 'Other saved resumes are not affected.'}</p>
+          <p className="field-help">{t(pendingDelete.id === doc.id ? 'dialogs.deleteCurrent' : 'dialogs.deleteOther')}</p>
         </Dialog>
       )}
 

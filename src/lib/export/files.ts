@@ -1,3 +1,4 @@
+import { AppError } from '../i18n/text';
 import { displayUrl, lines, list, normalizeDoc, period, skillGroups } from '../resume/model';
 import type { ResumeDoc } from '../resume/types';
 
@@ -63,7 +64,7 @@ export function downloadBackup(doc: ResumeDoc, coverLetter: string) {
 
 /** Reads a v2 backup or a v1 backup from the old app. */
 export async function readBackup(file: File): Promise<{ doc: ResumeDoc; coverLetter: string }> {
-  if (file.size > 5 * 1024 * 1024) throw new Error('File is too large to be a resume backup.');
+  if (file.size > 5 * 1024 * 1024) throw new AppError('toast.backup.size', 'File is too large to be a resume backup.');
   const data = JSON.parse(await file.text()) as Record<string, unknown>;
   if (data.app === 'nepastra-cv' && data.doc) {
     return { doc: normalizeDoc(data.doc), coverLetter: typeof data.coverLetter === 'string' ? data.coverLetter : '' };
@@ -71,5 +72,5 @@ export async function readBackup(file: File): Promise<{ doc: ResumeDoc; coverLet
   if (data.version === 1 && data.form) {
     return { doc: normalizeDoc(data), coverLetter: typeof data.coverLetter === 'string' ? data.coverLetter : '' };
   }
-  throw new Error('This file is not a NepAstra CV backup.');
+  throw new AppError('toast.backup.invalid', 'This file is not a NepAstra CV backup.');
 }
