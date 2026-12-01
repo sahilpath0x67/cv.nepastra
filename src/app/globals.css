@@ -31,8 +31,6 @@
   --primary-text: #1f4fd1;
   --primary-soft: #e9effd;
   --on-primary: #ffffff;
-  /* Brand red: the mark only, never a state colour */
-  --brand-red: #d92d20;
   /* States */
   --danger: #b42318;
   --danger-soft: #fdecea;
@@ -259,11 +257,10 @@ a.btn { text-decoration: none; }
   border-bottom: 1px solid var(--border); background: var(--surface);
 }
 .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); flex-shrink: 0; }
-.brand-mark { width: 26px; height: 26px; flex-shrink: 0; }
-.brand-name { font-weight: 650; font-size: 15px; letter-spacing: -0.015em; }
-.brand-name b { color: var(--brand-red); font-weight: 650; }
-.brand-name i { font-style: normal; color: var(--primary-text); }
-.brand-sub { font-weight: 400; color: var(--text-3); margin-left: 2px; }
+.brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
+/* Wordmark as in the NepAstra logo: one solid, bold word; the product name follows, quieter. */
+.brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
+.brand-sub { font-weight: 450; color: var(--text-3); margin-left: 1px; }
 .topbar-divider { width: 1px; height: 22px; background: var(--border); flex-shrink: 0; }
 
 .doc-title {

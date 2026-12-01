@@ -76,13 +76,20 @@ export function Icon({ name, size = 16, ...rest }: { name: IconName; size?: numb
   );
 }
 
+/** The NepAstra zigzag, shared with public/icon.svg. Coordinates traced from the brand logo. */
+export const BRAND_PATH = 'M4 22.3 13.6 9.7 18.8 21.7 28 9.7';
+export const BRAND_STOPS: [number, string][] = [[0, '#c8103f'], [0.42, '#6d0fbf'], [0.72, '#1238c9'], [1, '#2f6bff']];
+
+/** NepAstra mark: one zigzag line, red through purple to blue. No background, so it sits on light and dark themes alike. */
 export function BrandMark({ size = 26 }: { size?: number }) {
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="var(--surface)" stroke="var(--border)" />
-      <path d="M6 22 12.5 10l5 8.5L26 9" fill="none" stroke="#1d4ed8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="6" cy="22" r="2.4" fill="#dc2626" />
-      <circle cx="26" cy="9" r="2.4" fill="#1d4ed8" />
+      <defs>
+        <linearGradient id="nepastra-mark" x1="4" y1="22" x2="28" y2="10" gradientUnits="userSpaceOnUse">
+          {BRAND_STOPS.map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}
+        </linearGradient>
+      </defs>
+      <path d={BRAND_PATH} fill="none" stroke="url(#nepastra-mark)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

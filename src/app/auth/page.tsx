@@ -188,7 +188,7 @@ export default function AuthPage() {
       <aside className="auth-aside">
         <Link href="/" className="brand">
           <BrandMark />
-          <span className="brand-name"><b>Nep</b><i>Astra</i><span className="brand-sub"> CV</span></span>
+          <span className="brand-name">NepAstra<span className="brand-sub"> CV</span></span>
         </Link>
         <div>
           <p className="auth-quote">{t('auth.quote')}</p>
