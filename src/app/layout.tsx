@@ -1,21 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { EB_Garamond, Geist, IBM_Plex_Sans, Noto_Sans_Devanagari, Noto_Serif_Devanagari, Source_Serif_4 } from 'next/font/google';
 import { themeScript } from '@/components/ThemeToggle';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
+// Fonts are self-hosted (public/fonts, declared in fonts.css): Geist for the interface; Noto Sans/Serif
+// Devanagari for Nepali and Hindi; IBM Plex Sans, Source Serif 4 and EB Garamond for the resume page.
+// Not next/font/google: it downloads fonts at build time, and Google's font CDN intermittently returns
+// links it can't read, which failed clean Docker builds.
+import './fonts.css';
 import './globals.css';
 import './resume.css';
-
-// Interface font. Deliberately not one of the resume typefaces below, so the app's chrome never looks like part of the page.
-const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
-// Devanagari for the Nepali and Hindi interface. Geist has no Devanagari, so the browser falls back to this per character.
-const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], variable: '--font-deva', display: 'swap', preload: false });
-// Devanagari partner for the serif resume faces, so a Nepali or Hindi resume keeps a serif look. Downloaded only when Devanagari text appears.
-// Variable weight on purpose: Google serves this family's fixed weights from URLs next/font can't download, which breaks clean (Docker) builds.
-const devaSerif = Noto_Serif_Devanagari({ subsets: ['devanagari'], variable: '--font-deva-serif', display: 'swap', preload: false });
-// Resume typefaces (chosen per resume in Design).
-const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' });
-const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-source-serif', display: 'swap' });
-const garamond = EB_Garamond({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-garamond', display: 'swap' });
 
 const SITE_URL = (process.env.NEXT_PUBLIC_URL || 'https://cv.nepastra.com').replace(/\/+$/, '');
 const TITLE = 'NepAstra CV: free resume builder with honest AI editing';
@@ -56,8 +48,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${deva.variable} ${devaSerif.variable} ${plex.variable} ${serif.variable} ${garamond.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
+        {/* The interface font, needed on first paint. Other faces load only when text uses them. */}
+        <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
