@@ -10,7 +10,8 @@ const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'sw
 // Devanagari for the Nepali and Hindi interface. Geist has no Devanagari, so the browser falls back to this per character.
 const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], variable: '--font-deva', display: 'swap', preload: false });
 // Devanagari partner for the serif resume faces, so a Nepali or Hindi resume keeps a serif look. Downloaded only when Devanagari text appears.
-const devaSerif = Noto_Serif_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], variable: '--font-deva-serif', display: 'swap', preload: false });
+// Variable weight on purpose: Google serves this family's fixed weights from URLs next/font can't download, which breaks clean (Docker) builds.
+const devaSerif = Noto_Serif_Devanagari({ subsets: ['devanagari'], variable: '--font-deva-serif', display: 'swap', preload: false });
 // Resume typefaces (chosen per resume in Design).
 const plex = IBM_Plex_Sans({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-plex', display: 'swap' });
 const serif = Source_Serif_4({ subsets: ['latin'], weight: ['400', '500', '600', '700'], style: ['normal', 'italic'], variable: '--font-source-serif', display: 'swap' });

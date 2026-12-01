@@ -61,6 +61,8 @@ stages:
             inputs:
               sshEndpoint: $(VPS_CONNECTION)
               runOptions: inline
+              # docker writes normal progress to stderr; fail on real errors (exit codes, via set -e) instead.
+              failOnStdErr: false
               # GEMINI_API_KEY is a secret pipeline variable (Pipelines > Edit > Variables). Azure masks it in logs.
               # It is written to a compose override file on the VPS (readable by the deploy user only), so it is
               # never in the repository, the Docker image or the shared docker-compose.yml.
@@ -79,7 +81,7 @@ stages:
 
                 GEMINI_KEY='$(GEMINI_API_KEY)'
                 case "$GEMINI_KEY" in
-                  ''|'$('*) echo "##[warning]GEMINI_API_KEY pipeline variable is not set; AI features will be off." ;;
+                  ''|'$('*) echo "##vso[task.logissue type=warning]GEMINI_API_KEY pipeline variable is not set; AI features will be off." ;;
                   *)
                     umask 077
                     printf 'services:\n  nepastra-cv-web:\n    environment:\n      GEMINI_API_KEY: "%s"\n' "$GEMINI_KEY" > "$SECRETS_FILE"
@@ -96,5 +98,5 @@ stages:
                 if $COMPOSE exec -T nepastra-cv-web sh -c 'test -n "$GEMINI_API_KEY"'; then
                   echo "AI key is set in the running container."
                 else
-                  echo "##[warning]The running container has no GEMINI_API_KEY; AI features will fail."
+                  echo "##vso[task.logissue type=warning]The running container has no GEMINI_API_KEY; AI features will fail."
                 fi

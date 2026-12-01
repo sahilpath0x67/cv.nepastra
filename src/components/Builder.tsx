@@ -588,7 +588,7 @@ function Builder() {
       <header className="topbar">
         <Link href="/" className="brand" aria-label={t('top.home')}>
           <BrandMark />
-          <span className="brand-name"><b>Nep</b><i>Astra</i><span className="brand-sub"> CV</span></span>
+          <span className="brand-name">NepAstra<span className="brand-sub"> CV</span></span>
         </Link>
         <span className="topbar-divider hide-sm" />
         <input
