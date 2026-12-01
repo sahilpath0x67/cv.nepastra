@@ -857,6 +857,7 @@ export const en = {
   errors: {
     network: 'Couldn’t reach the server. Check your connection.',
     failed: 'The request failed ({status}). Try again.',
+    gateway: 'The server couldn’t complete the request ({status}). Try again in a minute.',
     cross_origin: 'This request was blocked. Reload the page and try again.',
     too_long: 'That’s too much text. Shorten it and try again.',
     invalid: 'The request wasn’t valid. Reload the page and try again.',

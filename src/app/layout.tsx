@@ -45,6 +45,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // Android Chrome: shrink the page when the keyboard opens, so the focused field and toolbar stay visible.
+  interactiveWidget: 'resizes-content',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#fbfcfd' },
     { media: '(prefers-color-scheme: dark)', color: '#161c24' },

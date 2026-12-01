@@ -41,6 +41,7 @@ import { Dialog, Menu, MenuItem, ToastProvider, useToast } from './ui/Overlay';
 import { Resizer } from './ui/Resizer';
 import { reveal } from './ui/reveal';
 import { TabList, tabPanelProps } from './ui/Tabs';
+import { useBackClose } from './ui/useBackClose';
 import { useTheme } from './ThemeToggle';
 
 type SideTab = 'preview' | 'coach' | 'review' | 'job' | 'letters' | 'saved';
@@ -75,6 +76,17 @@ function Builder() {
   const [section, setSectionState] = useState<Section>('profile');
   const [side, setSideState] = useState<SideTab>('preview');
   const [mobileView, setMobileView] = useState<'edit' | 'side'>('edit');
+  /** Phone layout (one pane at a time), matching the 860px breakpoint in globals.css. */
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 860px)');
+    const update = () => setPhone(mq.matches);
+    update();
+    mq.addEventListener('change', update);
+    return () => mq.removeEventListener('change', update);
+  }, []);
+  // On phones, Back from Preview, Review or another tool returns to the editor instead of leaving the app.
+  useBackClose(phone && mobileView === 'side', () => setMobileView('edit'));
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
   const [layout, setLayout] = useState<PageLayout>(DEFAULT_LAYOUT);
   const pages = layout.pages;
@@ -606,14 +618,15 @@ function Builder() {
           />
         </nav>
 
-        <button ref={langBtn} type="button" className="btn btn-ghost btn-sm lang-btn hide-sm" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
-          <Icon name="globe" size={15} />
-          <span>{currentLocale.native}</span>
+        <button ref={langBtn} type="button" className="btn btn-ghost btn-sm lang-btn" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
+          <Icon name="globe" size={16} />
+          <span className="lang-name" lang={currentLocale.tag}>{currentLocale.native}</span>
+          <Icon name="chevronDown" size={14} className="lang-caret" />
         </button>
         <Menu anchor={langBtn} open={menu === 'lang'} onClose={closeMenu} label={t('lang.label')}>
           <div className="menu-label">{t('lang.note')}</div>
           {LOCALES.map(l => (
-            <MenuItem key={l.id} icon={l.id === locale ? 'check' : undefined} lang={l.tag} onSelect={() => { setMenu(null); setLocale(l.id); }}>{l.native}</MenuItem>
+            <MenuItem key={l.id} radio checked={l.id === locale} icon={l.id === locale ? 'check' : 'globe'} lang={l.tag} onSelect={() => { setMenu(null); setLocale(l.id); }}>{l.native}</MenuItem>
           ))}
         </Menu>
 
@@ -663,11 +676,6 @@ function Builder() {
           <MenuItem icon={theme === 'dark' ? 'sun' : 'moon'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}</MenuItem>
           <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
           <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
-          <div className="menu-sep" />
-          <div className="menu-label">{t('lang.label')}</div>
-          {LOCALES.map(l => (
-            <MenuItem key={l.id} icon={l.id === locale ? 'check' : 'globe'} lang={l.tag} onSelect={() => { setMenu(null); setLocale(l.id); }}>{l.native}</MenuItem>
-          ))}
           <div className="menu-sep" />
           {user
             ? <MenuItem icon="logout" onSelect={() => { setMenu(null); signOut(auth); }}>{t('menu.signOut')}</MenuItem>
