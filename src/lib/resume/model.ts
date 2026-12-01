@@ -5,6 +5,7 @@ import type {
   FontId,
   ProjectEntry,
   ResumeDoc,
+  ResumeLang,
   SizeId,
   TemplateId,
 } from './types';
@@ -21,25 +22,28 @@ export interface TemplateInfo {
   /** Gallery grouping by use. Names and descriptions live in the translations (templates.<id>). */
   group: TemplateGroup;
   /**
-   * True when everything reads in one column, in order. Some job sites parse
-   * uploads with software that can scramble columns; this says nothing about ranking.
+   * True when everything reads in one column, top to bottom. Some job portals
+   * extract text from uploads and can read two-column layouts out of order.
+   * This says nothing about how any system or person ranks a resume.
    */
-  atsSafe: boolean;
+  singleColumn: boolean;
   /** Prints the profile photo. */
   photo?: boolean;
 }
 
 export const TEMPLATES: TemplateInfo[] = [
-  { id: 'standard', group: 'traditional', atsSafe: true },
-  { id: 'executive', group: 'traditional', atsSafe: true },
-  { id: 'modern', group: 'modern', atsSafe: true },
-  { id: 'banner', group: 'modern', atsSafe: true },
-  { id: 'technical', group: 'technical', atsSafe: true },
-  { id: 'compact', group: 'technical', atsSafe: true },
-  { id: 'graduate', group: 'early', atsSafe: true },
-  { id: 'photo', group: 'creative', atsSafe: true, photo: true },
-  { id: 'timeline', group: 'creative', atsSafe: false },
-  { id: 'sidebar', group: 'creative', atsSafe: false, photo: true },
+  { id: 'standard', group: 'traditional', singleColumn: true },
+  { id: 'executive', group: 'traditional', singleColumn: true },
+  { id: 'modern', group: 'modern', singleColumn: true },
+  { id: 'split', group: 'modern', singleColumn: false },
+  { id: 'banner', group: 'modern', singleColumn: true },
+  { id: 'technical', group: 'technical', singleColumn: true },
+  { id: 'compact', group: 'technical', singleColumn: true },
+  { id: 'graduate', group: 'early', singleColumn: true },
+  { id: 'bold', group: 'creative', singleColumn: true },
+  { id: 'photo', group: 'creative', singleColumn: true, photo: true },
+  { id: 'timeline', group: 'creative', singleColumn: false },
+  { id: 'sidebar', group: 'creative', singleColumn: false, photo: true },
 ];
 
 export const TEMPLATE_GROUPS: TemplateGroup[] = ['traditional', 'modern', 'technical', 'early', 'creative'];
@@ -55,6 +59,8 @@ export const SIZES: { id: SizeId; label: string }[] = [
   { id: 'md', label: 'Regular' },
   { id: 'lg', label: 'Large' },
 ];
+
+export const RESUME_LANGS: ResumeLang[] = ['en', 'ne', 'hi'];
 
 export const ACCENTS = ['#1d4ed8', '#0f766e', '#9f1239', '#7c2d12', '#334155', '#111827'];
 
@@ -274,6 +280,7 @@ export function normalizeDoc(input: unknown): ResumeDoc {
         accent: /^#[0-9a-f]{6}$/i.test(str(design.accent)) ? str(design.accent) : DEFAULT_DESIGN.accent,
         font: pick(design.font, FONTS.map(f => f.id), DEFAULT_DESIGN.font),
         size: pick(design.size, SIZES.map(s => s.id), DEFAULT_DESIGN.size),
+        ...(RESUME_LANGS.includes(design.lang as ResumeLang) && design.lang !== 'en' ? { lang: design.lang as ResumeLang } : {}),
       },
       profile: {
         name: str(profile.name), title: str(profile.title), email: str(profile.email),
@@ -347,6 +354,8 @@ export function normalizeDoc(input: unknown): ResumeDoc {
 export function forAI(doc: ResumeDoc) {
   const { profile, experience, education, projects, skills, languages, certifications } = doc;
   return {
+    /** The resume's own language; AI drafts are written in it. */
+    language: doc.design.lang ?? 'en',
     profile: { name: profile.name, title: profile.title, location: profile.location, summary: profile.summary },
     experience: experience
       .filter(e => e.role || e.org || e.bullets)

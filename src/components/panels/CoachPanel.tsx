@@ -123,7 +123,6 @@ export function CoachPanel(props: CoachPanelProps) {
   return (
     <div className="panel coach">
       <h1 className="panel-title">{t('coach.title')}</h1>
-      <p className="panel-lead">{t('coach.lead')}</p>
 
       {/* ── Next best action ── */}
       <section className="card coach-next" aria-labelledby="coach-next-title">

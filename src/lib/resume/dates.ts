@@ -24,7 +24,10 @@ export type ParsedDate =
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const SEASONS: Record<string, number> = { spring: 3, summer: 6, fall: 9, autumn: 9, winter: 12 };
-const PRESENT = /^(?:present|current|currently|now|today|ongoing|to date|till date|till now|until now)$/i;
+const PRESENT = /^(?:present|current|currently|now|today|ongoing|to date|till date|till now|until now|हालसम्म|अहिलेसम्म|हाल|वर्तमान|अहिले|अब तक|आज तक|वर्तमान में|जारी)$/i;
+
+/** Devanagari digits (०–९) to ASCII, so "मार्च २०२२" and "2022" compare. Years in Bikram Sambat read as plain years: consistent within one resume, which is all these checks need. */
+export const asciiDigits = (s: string) => s.replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966));
 
 function fullYear(y: string): number {
   if (y.startsWith("'") || y.startsWith('’')) y = y.slice(1);
@@ -41,7 +44,7 @@ function make(raw: string, year: number, month: number | null, format: string | 
 }
 
 export function parseDate(input: string): ParsedDate {
-  const raw = input.trim();
+  const raw = asciiDigits(input.trim());
   if (!raw) return { kind: 'empty' };
   if (PRESENT.test(raw)) return { kind: 'present', raw };
 

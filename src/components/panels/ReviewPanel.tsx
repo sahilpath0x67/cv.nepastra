@@ -13,6 +13,11 @@ const GROUPS: { severity: Severity; title: 'review.mustFix' | 'review.worth' | '
 
 const icon = (s: Severity) => (s === 'fix' ? 'alert' : s === 'improve' ? 'circle' : 'info');
 
+/**
+ * One finding. The title names the problem and the fix says what to change,
+ * so those stay visible with the actions; why it was flagged, the quoted text
+ * and when to ignore it are one click away.
+ */
 function FindingRow({ f, isDismissed, onGo, onToggle }: {
   f: Finding;
   isDismissed: boolean;
@@ -20,18 +25,24 @@ function FindingRow({ f, isDismissed, onGo, onToggle }: {
   onToggle: (id: string) => void;
 }) {
   const t = useT();
+  const [open, setOpen] = useState(false);
+  const detailsId = `finding-${f.id}`;
   return (
     <li className={`finding${isDismissed ? ' finding-dismissed' : ''}`}>
       <span className={`finding-icon sev-${f.severity}`} aria-hidden="true"><Icon name={icon(f.severity)} /></span>
       <div className="finding-text">
         <p className="finding-title">{f.title}</p>
-        <p className="finding-detail">{f.why}</p>
-        {f.quote && f.quote.length > 20 && <p className="finding-quote">“{f.quote}{f.quote.length >= 80 ? '…' : ''}”</p>}
-        {!isDismissed && (
-          <>
-            <p className="finding-fix"><span className="finding-label">{t('review.howToFix')}</span> {f.fix}</p>
+        {!isDismissed && <p className="finding-fix">{f.fix}</p>}
+        <button type="button" className="finding-more" aria-expanded={open} aria-controls={detailsId} onClick={() => setOpen(o => !o)}>
+          <Icon name={open ? 'chevronDown' : 'chevronRight'} size={13} />
+          {t('review.details')}
+        </button>
+        {open && (
+          <div id={detailsId} className="finding-details">
+            <p className="finding-detail">{f.why}</p>
+            {f.quote && f.quote.length > 20 && <p className="finding-quote">“{f.quote}{f.quote.length >= 80 ? '…' : ''}”</p>}
             <p className="finding-ignore">{f.ignore}</p>
-          </>
+          </div>
         )}
       </div>
       <div className="finding-actions">

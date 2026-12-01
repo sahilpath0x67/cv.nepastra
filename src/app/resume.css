@@ -1,7 +1,9 @@
 /* ─────────────────────────────────────────────────────────────────────────────
    Resume page. Sized in print units: 210mm wide, the same on screen and paper.
-   One DOM structure, five templates. Reading order is always linear so ATS
-   parsers and screen readers get name → contact → sections in order.
+   One DOM structure, twelve templates. Single-column templates keep the DOM in
+   reading order (name → contact → sections), which is also how text comes out
+   of the PDF. Split, Sidebar and Timeline place content side by side, so text
+   extraction may not follow visual order; the gallery flags those.
 
    Pagination: first page has no top page-margin (the sheet's own padding
    provides it); later pages get 12mm top and bottom. Preview.tsx mirrors these
@@ -38,10 +40,18 @@
 .cv h1, .cv h2, .cv h3, .cv p, .cv ul { margin: 0; padding: 0; }
 .cv a { color: inherit; text-decoration: none; }
 
-.cv[data-font='serif'] { font-family: var(--font-source-serif), Georgia, serif; }
-.cv[data-font='sans'] { font-family: var(--font-plex), 'Helvetica Neue', Arial, sans-serif; }
-.cv[data-font='garamond'] { font-family: var(--font-garamond), Garamond, Georgia, serif; }
+/* The Latin faces have no Devanagari, so each stack names a matching Devanagari face. The browser picks per character, so English and Nepali can share a line. */
+.cv[data-font='serif'] { font-family: var(--font-source-serif), var(--font-deva-serif), Georgia, 'Nirmala UI', serif; }
+.cv[data-font='sans'] { font-family: var(--font-plex), var(--font-deva), 'Helvetica Neue', Arial, 'Nirmala UI', sans-serif; }
+.cv[data-font='garamond'] { font-family: var(--font-garamond), var(--font-deva-serif), Garamond, Georgia, 'Nirmala UI', serif; }
 .cv[data-font='garamond'] { font-size: calc(var(--cv-base) * 1.08); }
+
+/* Nepali and Hindi resumes: Devanagari needs taller lines for the marks above and below, and letter-spacing breaks conjuncts. */
+.cv:is(:lang(ne), :lang(hi)) { line-height: 1.6; }
+.cv:is(:lang(ne), :lang(hi)) :is(.cv-h, .cv-name, .cv-title) { letter-spacing: normal !important; }
+/* :where keeps this below each template's own heading size. */
+.cv:where(:lang(ne), :lang(hi)) .cv-h { font-size: 0.9em; }
+.cv:is(:lang(ne), :lang(hi)) .cv-bullets li::before { top: 0.75em; }
 
 .cv[data-size='sm'] { --cv-base: 9.4pt; }
 .cv[data-size='md'] { --cv-base: 10.25pt; }
@@ -186,19 +196,24 @@
 .cv--technical .cv-entry-sub { font-style: normal; }
 .cv--technical .cv-bullets li::before { border-radius: 1px; background: var(--cv-accent); }
 
-/* ── Graduate: education first, friendly sentence-case headings ── */
+/* ── Graduate: education first, centred header, sentence-case headings with a rule, coursework kept prominent ── */
+.cv--graduate .cv-header { text-align: center; padding-bottom: 0.2em; }
 .cv--graduate .cv-header::after {
-  content: ''; display: block; width: 18mm; height: 2.25pt; margin-top: 0.8em;
+  content: ''; display: block; width: 18mm; height: 2.25pt; margin: 0.85em auto 0;
   background: var(--cv-accent); border-radius: 2pt;
 }
 .cv--graduate .cv-name { font-size: 2.25em; }
+.cv--graduate .cv-contact { justify-content: center; }
 .cv--graduate .cv-h {
   text-transform: none; letter-spacing: 0; font-size: 1.14em; font-weight: 600;
-  color: var(--cv-accent); border-bottom: 0; padding-bottom: 0; margin-bottom: 0.4em;
+  color: var(--cv-ink); border-bottom: 0; padding-bottom: 0; margin-bottom: 0.45em;
+  display: flex; align-items: center; gap: 0.6em;
 }
+.cv--graduate .cv-h::after { content: ''; flex: 1; height: 0.75pt; background: color-mix(in srgb, var(--cv-accent) 40%, #fff); }
 .cv--graduate .cv-section { margin-top: 1.15em; }
-.cv--graduate .cv-entry-sub { font-style: normal; }
-.cv--graduate .cv-details { color: var(--cv-ink); }
+.cv--graduate .cv-entry-sub { font-style: normal; color: var(--cv-accent); }
+.cv--graduate .cv-details { color: var(--cv-ink); position: relative; padding-left: 1.05em; }
+.cv--graduate .cv-details::before { content: '–'; position: absolute; left: 0.1em; color: var(--cv-muted); }
 
 /* ── Banner: name on a full-width colour band ── */
 .cv--banner { --cv-pad-top: 0mm; }
@@ -236,6 +251,51 @@
   text-align: right; white-space: normal; font-size: 0.86em; line-height: 1.35;
 }
 .cv--timeline .cv-date.cv-link { position: static; width: auto; text-align: left; font-size: 0.9em; }
+
+/* ── Split: header across the page; work history left, reference details right ── */
+.cv--split { --split-aside: 58mm; }
+.cv--split .cv-header {
+  display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 2em;
+  padding-bottom: 0.9em; border-bottom: 2.25pt solid var(--cv-ink);
+}
+.cv--split .cv-name, .cv--split .cv-title { grid-column: 1; }
+.cv--split .cv-name { font-size: 2.35em; font-weight: 700; letter-spacing: -0.02em; }
+.cv--split .cv-title { color: var(--cv-accent); font-weight: 500; }
+.cv--split .cv-contact {
+  grid-column: 2; grid-row: 1 / span 2; align-self: end; margin-top: 0;
+  flex-direction: column; align-items: flex-end; text-align: right; gap: 0.1em;
+}
+.cv--split .cv-contact li::after { content: none !important; }
+.cv--split .cv-body { display: grid; grid-template-columns: minmax(0, 1fr) var(--split-aside); gap: 0 7mm; }
+.cv--split .cv-aside { border-left: 0.75pt solid var(--cv-rule); padding-left: 6mm; font-size: 0.94em; }
+.cv--split .cv-main > .cv-section:first-child, .cv--split .cv-aside > .cv-section:first-child { margin-top: 1.3em; }
+.cv--split .cv-h { border-bottom: 0; padding-bottom: 0; margin-bottom: 0.5em; color: var(--cv-accent); }
+.cv--split .cv-aside .cv-entry-head { display: block; }
+.cv--split .cv-aside .cv-date { white-space: normal; }
+.cv--split .cv-aside .cv-entry + .cv-entry { margin-top: 0.7em; }
+.cv--split .cv-aside .cv-skills { gap: 0.5em; }
+.cv--split .cv-aside .cv-skill-label { display: block; font-size: 0.92em; color: var(--cv-muted); }
+.cv--split .cv-entry-sub { font-style: normal; }
+
+/* ── Bold: monogram block, heavy name, headings set as solid labels ── */
+.cv--bold .cv-header { display: flex; align-items: center; gap: 5mm; padding-bottom: 1em; }
+.cv--bold .cv-header-text { min-width: 0; }
+.cv--bold .cv-mono {
+  width: 21mm; height: 21mm; flex-shrink: 0; display: grid; place-items: center;
+  background: var(--cv-accent); color: #fff; font-size: 1.9em; font-weight: 700; letter-spacing: 0.02em; border-radius: 2pt;
+}
+.cv--bold .cv-name { font-size: 2.5em; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+.cv--bold .cv-title { color: var(--cv-ink); font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.86em; margin-top: 0.45em; }
+.cv--bold .cv-contact { margin-top: 0.4em; }
+.cv--bold .cv-section { margin-top: 1.4em; }
+.cv--bold .cv-h {
+  display: inline-block; border: 0; padding: 0.22em 0.65em; margin-bottom: 0.7em; border-radius: 1.5pt;
+  background: var(--cv-ink); color: #fff; letter-spacing: 0.14em; font-size: 0.74em;
+}
+.cv--bold .cv-entry-title { font-weight: 700; }
+.cv--bold .cv-entry-sub { font-style: normal; color: var(--cv-accent); font-weight: 600; }
+.cv--bold .cv-date { color: var(--cv-ink); font-weight: 600; }
+.cv--bold .cv-bullets li::before { border-radius: 0; width: 0.38em; height: 0.38em; background: var(--cv-accent); }
 
 /* Empty-state placeholders (only rendered on screen when a field is blank). */
 .cv-ghost { color: #b6bac2; }

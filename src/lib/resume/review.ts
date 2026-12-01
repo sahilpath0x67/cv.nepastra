@@ -384,11 +384,11 @@ export function review(doc: ResumeDoc, pages: number, t: Translator): Finding[] 
   });
 
   // ── Layout ──
-  if (pages > 2) push({ id: 'pages', severity: 'fix', section: 'design', ...copyOf(t, 'pages', { n: pages }) });
+  if (pages > 2) push({ id: 'pages', severity: 'improve', section: 'design', ...copyOf(t, 'pages', { n: pages }) });
   else if (pages === 2 && jobs.length <= 2) push({ id: 'pages-2', severity: 'tip', section: 'design', ...copyOf(t, 'pages2', { n: jobs.length }) });
 
   const tpl = TEMPLATES.find(x => x.id === doc.design.template);
-  if (tpl && !tpl.atsSafe) push({
+  if (tpl && !tpl.singleColumn) push({
     id: `ats-columns-${tpl.id}`, severity: 'tip', section: 'design',
     ...copyOf(t, 'columns', { name: t(`templates.${tpl.id}.label` as MsgKey) }),
   });

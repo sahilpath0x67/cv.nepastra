@@ -6,13 +6,15 @@ import { useT } from '@/lib/i18n/I18nProvider';
 import { errorText } from '@/lib/i18n/text';
 import { readPhoto } from '@/lib/image';
 import type { CoachAction, CoachGo } from '@/lib/resume/coach';
-import { ACCENTS, FONTS, SIZES, TEMPLATE_GROUPS, TEMPLATES, isBlank, lines, period, sampleDoc } from '@/lib/resume/model';
+import { LOCALES } from '@/lib/i18n/locales';
+import { ACCENTS, FONTS, RESUME_LANGS, SIZES, TEMPLATES, isBlank, lines, period, sampleDoc } from '@/lib/resume/model';
 import { resumeProgress, type Progress, type SectionProgress } from '@/lib/resume/progress';
 import type { Section } from '@/lib/resume/review';
 import type { EntryKind } from '@/lib/resume/types';
 import type { Workspace } from '@/lib/resume/useWorkspace';
 import { Thumbnail } from '../preview/Preview';
 import { AreaField, TextField } from '../ui/Field';
+import { TemplateTags } from './TemplatePicker';
 import { Icon, type IconName } from '../ui/Icon';
 import { useToast } from '../ui/Overlay';
 import { reveal } from '../ui/reveal';
@@ -47,6 +49,8 @@ export interface EditorProps {
   next?: CoachAction;
   onCoachGo: (go: CoachGo) => void;
   onOpenCoach: () => void;
+  /** Opens the template chooser. */
+  onTemplates: () => void;
 }
 
 /**
@@ -54,7 +58,7 @@ export interface EditorProps {
  * desktop the rail is a vertical list; on phones it becomes a chip strip
  * above the form (see .rail in globals.css).
  */
-export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, onImport, onOpenReview, sections, next, onCoachGo, onOpenCoach }: EditorProps) {
+export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, onImport, onOpenReview, sections, next, onCoachGo, onOpenCoach, onTemplates }: EditorProps) {
   const t = useT();
   const bodyRef = useRef<HTMLDivElement>(null);
   const progress = resumeProgress(ws.doc, t);
@@ -95,7 +99,7 @@ export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, on
           {section === 'projects' && <ProjectsSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
           {section === 'skills' && <SkillsSection ws={ws} />}
           {section === 'more' && <MoreSection ws={ws} />}
-          {section === 'design' && <DesignSection ws={ws} />}
+          {section === 'design' && <DesignSection ws={ws} onTemplates={onTemplates} />}
           <SectionNav section={section} onSection={goTo} onOpenReview={onOpenReview} />
         </div>
       </section>
@@ -652,51 +656,51 @@ function MoreSection({ ws }: { ws: Workspace }) {
 
 /* ── Design ───────────────────────────────────────────────────────────────── */
 
-function DesignSection({ ws }: { ws: Workspace }) {
+function DesignSection({ ws, onTemplates }: { ws: Workspace; onTemplates: () => void }) {
   const t = useT();
   const d = ws.doc.design;
-  // Previews use the user's own content once there is some, so templates are compared on real text.
-  const ownContent = !isBlank(ws.doc);
-  const base = ownContent ? ws.doc : sampleDoc();
+  const base = isBlank(ws.doc) ? { ...sampleDoc(), design: d } : ws.doc;
   const customAccent = !ACCENTS.includes(d.accent);
   const current = TEMPLATES.find(x => x.id === d.template);
+  const lang = d.lang ?? 'en';
 
   return (
     <div className="stack" style={{ gap: 24 }}>
       <Head title={t('design.title')} sub={t('design.sub')} />
 
-      <div className="field">
-        <span className="field-label">
-          <span>{t('design.template')}</span>
-          <span className="field-hint">{t(ownContent ? 'design.yours' : 'design.example')}</span>
-        </span>
-        {TEMPLATE_GROUPS.map(group => {
-          const items = TEMPLATES.filter(x => x.group === group);
-          return (
-            <section key={group} className="template-group" aria-label={t(`design.groups.${group}`)}>
-              <p className="template-group-title">{t(`design.groups.${group}`)}</p>
-              <div className="template-grid">
-                {items.map(x => (
-                  <button key={x.id} type="button" className="template-card" aria-pressed={d.template === x.id} onClick={() => ws.setDesign({ template: x.id })}>
-                    <Thumbnail doc={{ ...base, design: { ...d, template: x.id } }} />
-                    <span className="template-name">
-                      {t(`templates.${x.id}.label`)}
-                      {d.template === x.id && <span className="template-current"><Icon name="check" size={12} strokeWidth={2.5} />{t('design.current')}</span>}
-                    </span>
-                    <span className="template-for">{t(`templates.${x.id}.use`)}</span>
-                    {!x.atsSafe && <span className="template-cols">{t('design.columns')}</span>}
-                  </button>
-                ))}
-              </div>
-            </section>
-          );
-        })}
-        {current && (
-          <div className={`template-about${current.atsSafe ? '' : ' warn'}`}>
-            <p><b>{t(`templates.${current.id}.label`)}.</b> {t(`templates.${current.id}.note`)}</p>
+      {current && (
+        <div className="field">
+          <span className="field-label">{t('design.template')}</span>
+          <div className="template-current-card">
+            <button type="button" className="template-current-thumb" onClick={onTemplates} aria-label={t('design.change')}>
+              <Thumbnail doc={base} />
+            </button>
+            <div className="template-current-text">
+              <p className="template-name">{t(`templates.${current.id}.label`)}</p>
+              <p className="template-for">{t(`templates.${current.id}.note`)}</p>
+              <TemplateTags info={current} />
+              <button type="button" className="btn btn-sm" onClick={onTemplates}>
+                <Icon name="layout" size={14} />{t('design.change')}
+              </button>
+            </div>
           </div>
-        )}
-        <p className="field-help">{t('design.columnsNote')}</p>
+          {!current.singleColumn && <p className="field-help">{t('design.columnsNote')}</p>}
+        </div>
+      )}
+
+      <div className="field">
+        <span className="field-label">{t('design.resumeLang')}</span>
+        <div className="segmented" role="group" aria-label={t('design.resumeLang')}>
+          {RESUME_LANGS.map(id => {
+            const info = LOCALES.find(l => l.id === id);
+            return (
+              <button key={id} type="button" lang={info?.tag} aria-pressed={lang === id} onClick={() => ws.setDesign({ lang: id === 'en' ? undefined : id })}>
+                {info?.native ?? id}
+              </button>
+            );
+          })}
+        </div>
+        <p className="field-help">{t('design.resumeLangHelp')}</p>
       </div>
 
       <div className="field">

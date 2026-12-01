@@ -1,19 +1,28 @@
 import { BorderStyle, Document, ExternalHyperlink, Packer, Paragraph, TabStopType, TextRun } from 'docx';
+import { resumeWords } from '../resume/headings';
 import { displayUrl, hrefFor, lines, list, period, skillGroups } from '../resume/model';
 import type { ResumeDoc } from '../resume/types';
 import { fileBase, saveBlob } from './files';
 
 /**
- * Single-column Word export. Deliberately plain: real text, real bullets, no
- * tables or text boxes, so it survives ATS parsing and further editing.
+ * Single-column Word export, whatever the template. Deliberately plain: real
+ * text, real bullets, no tables or text boxes, so job portals can extract the
+ * text in order and the file stays easy to edit.
  */
 
 const FONT: Record<ResumeDoc['design']['font'], string> = { serif: 'Georgia', sans: 'Calibri', garamond: 'Garamond' };
+/** Word treats Devanagari as a complex script and uses the `cs` font for it. Nirmala UI ships with Windows 8 and later; Word substitutes elsewhere. */
+const DEVANAGARI_FONT = 'Nirmala UI';
+const fontFor = (doc: ResumeDoc) => {
+  const latin = FONT[doc.design.font];
+  return { ascii: latin, hAnsi: latin, cs: DEVANAGARI_FONT, eastAsia: latin };
+};
 const SIZE: Record<ResumeDoc['design']['size'], number> = { sm: 19, md: 21, lg: 23 }; // half-points
 const RIGHT_TAB = 10466; // A4 width minus margins, in twips
 
 export async function downloadDocx(doc: ResumeDoc) {
-  const font = FONT[doc.design.font];
+  const font = fontFor(doc);
+  const words = resumeWords(doc.design.lang);
   const base = SIZE[doc.design.size];
   const accent = doc.design.accent.replace('#', '').toUpperCase();
   const ink = '1F2328';
@@ -24,7 +33,7 @@ export async function downloadDocx(doc: ResumeDoc) {
     new Paragraph({
       spacing: { before: 240, after: 80 },
       border: { bottom: { style: BorderStyle.SINGLE, size: 6, color: accent, space: 2 } },
-      children: [new TextRun({ text: text.toUpperCase(), bold: true, size: base - 2, color: accent, characterSpacing: 20 })],
+      children: [new TextRun({ text: words.tag === 'en' ? text.toUpperCase() : text, bold: true, size: base - 2, color: accent, characterSpacing: 20 })],
     });
 
   const entryHead = (left: string, sub: string, right: string) => [
@@ -46,7 +55,7 @@ export async function downloadDocx(doc: ResumeDoc) {
   const contact = [p.email, p.phone, p.location].filter(Boolean);
   const links = [p.linkedin, p.website].filter(Boolean);
   const children: Paragraph[] = [
-    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: p.name || 'Your Name', bold: true, size: base * 2 + 8, color: ink })] }),
+    new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: p.name || words.ghostName, bold: true, size: base * 2 + 8, color: ink })] }),
     ...(p.title ? [new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: p.title, size: base + 4, color: accent })] })] : []),
     new Paragraph({
       spacing: { after: 120 },
@@ -61,12 +70,12 @@ export async function downloadDocx(doc: ResumeDoc) {
   ];
 
   if (p.summary.trim()) {
-    children.push(heading('Summary'), new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: p.summary.trim(), size: base, color: ink })] }));
+    children.push(heading(words.summary), new Paragraph({ spacing: { after: 60 }, children: [new TextRun({ text: p.summary.trim(), size: base, color: ink })] }));
   }
 
   const jobs = doc.experience.filter(e => e.role || e.org);
   if (jobs.length) {
-    children.push(heading('Experience'));
+    children.push(heading(words.experience));
     for (const e of jobs) {
       children.push(...entryHead(e.role || e.org, [e.role ? e.org : '', e.location].filter(Boolean).join(', '), period(e.start, e.end)));
       lines(e.bullets).forEach(b => children.push(bullet(b)));
@@ -75,7 +84,7 @@ export async function downloadDocx(doc: ResumeDoc) {
 
   const projects = doc.projects.filter(x => x.name);
   if (projects.length) {
-    children.push(heading('Projects'));
+    children.push(heading(words.projects));
     for (const x of projects) {
       children.push(...entryHead(x.name, displayUrl(x.link), ''));
       lines(x.bullets).forEach(b => children.push(bullet(b)));
@@ -84,7 +93,7 @@ export async function downloadDocx(doc: ResumeDoc) {
 
   const schools = doc.education.filter(e => e.degree || e.school);
   if (schools.length) {
-    children.push(heading('Education'));
+    children.push(heading(words.education));
     for (const e of schools) {
       children.push(...entryHead(e.degree || e.school, [e.degree ? e.school : '', e.location].filter(Boolean).join(', '), period(e.start, e.end)));
       lines(e.details).forEach(d => children.push(new Paragraph({ spacing: { after: 20 }, children: [new TextRun({ text: d, size: base - 1, color: muted })] })));
@@ -93,7 +102,7 @@ export async function downloadDocx(doc: ResumeDoc) {
 
   const groups = skillGroups(doc.skills);
   if (groups.length) {
-    children.push(heading('Skills'));
+    children.push(heading(words.skills));
     for (const g of groups) {
       children.push(new Paragraph({
         spacing: { after: 40 },
@@ -107,11 +116,11 @@ export async function downloadDocx(doc: ResumeDoc) {
 
   const certs = lines(doc.certifications);
   if (certs.length) {
-    children.push(heading('Certifications'));
+    children.push(heading(words.certifications));
     certs.forEach(c => children.push(bullet(c)));
   }
 
-  const extra: [string, string[]][] = [['Languages', list(doc.languages)], ['Interests', list(doc.interests)]];
+  const extra: [string, string[]][] = [[words.languages, list(doc.languages)], [words.interests, list(doc.interests)]];
   for (const [title, items] of extra) {
     if (items.length) children.push(heading(title), new Paragraph({ children: [new TextRun({ text: items.join(', '), size: base, color: ink })] }));
   }
@@ -131,7 +140,7 @@ export async function downloadDocx(doc: ResumeDoc) {
 
 /** Cover letter as a plain Word document. */
 export async function downloadLetterDocx(doc: ResumeDoc, letter: string) {
-  const font = FONT[doc.design.font];
+  const font = fontFor(doc);
   const base = SIZE[doc.design.size] + 1;
   const p = doc.profile;
   const header = [p.name, [p.email, p.phone, p.location].filter(Boolean).join('  ·  ')].filter(Boolean);

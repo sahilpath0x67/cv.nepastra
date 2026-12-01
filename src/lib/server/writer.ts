@@ -15,6 +15,8 @@ import {
 } from '../ai/contract';
 import { BANNED_FOR_PROMPT, checkGenerated, describeIssues, hasIssues, issueFlags, numbersIn, scrub, type TextIssues } from '../guard';
 import { checkDraft, problemText } from '../ai/linkedin';
+import { resumeWords } from '../resume/headings';
+import type { ResumeLang } from '../resume/types';
 import { generateJSON, type Schema } from './gemini';
 import { BadRequest, record, text } from './http';
 
@@ -28,6 +30,7 @@ export function parseResume(value: unknown): AIResumeInput {
   const r = record(value, 'Resume');
   const p = record(r.profile ?? {}, 'Profile');
   const resume: AIResumeInput = {
+    language: (['en', 'ne', 'hi'] as const).includes(r.language as ResumeLang) ? (r.language as ResumeLang) : 'en',
     profile: {
       name: text(p.name, 'Name', 120),
       title: text(p.title, 'Title', 160),
@@ -71,13 +74,28 @@ export function parseScope(value: unknown): PolishScope {
 
 /* ── Prompts ─────────────────────────────────────────────────────────────── */
 
+/**
+ * The resume's own language (set per resume in Design, not the app language).
+ * The same factual rules apply in every language; the guard reads Devanagari
+ * digits, and Latin-script names (tools, employers) are still checked.
+ */
+export function languageRule(lang: ResumeLang): string {
+  if (lang === 'en') return 'Write in English.';
+  const name = resumeWords(lang).promptName;
+  return [
+    `Write in ${name}, because the candidate set the resume language to ${name}. Use natural, everyday professional wording, not a word-for-word translation of English resume phrases.`,
+    'Keep names of employers, products, tools, technologies, certifications and places exactly as the candidate wrote them, in the same script. Do not transliterate or translate them.',
+    'Write numbers with the same digits the candidate used.',
+  ].join('\n');
+}
+
 const VOICE = `
 Write like a careful human editor, not a marketer.
 - Use only facts present in the candidate's input. Never add employers, titles, tools, certifications, team sizes, numbers, percentages, money amounts, durations or outcomes that are not stated. If a bullet has no metric, do not invent one: state the concrete work and what it was for.
 - Plain, specific words. Never use these words or phrases: ${BANNED_FOR_PROMPT.join(', ')}.
 - No em dashes. No exclamation marks. No emoji.
 - Keep names of products, companies, technologies and places exactly as the candidate wrote them.
-- Keep the candidate's spelling variety (US or UK English).`.trim();
+- In English, keep the candidate's spelling variety (US or UK English).`.trim();
 
 const RESUME_RULES = `
 Bullet rules:
@@ -192,7 +210,7 @@ async function guardedRewrite(resume: AIResumeInput, scope: PolishScope, task: s
   ].filter(Boolean).join('\n\n');
 
   const convo = await generateJSON<RawRewrite>({
-    system: `You edit resumes.\n\n${VOICE}\n\n${RESUME_RULES}`,
+    system: `You edit resumes.\n\n${VOICE}\n\n${RESUME_RULES}\n\n${languageRule(resume.language)}`,
     prompt,
     schema: REWRITE_SCHEMA,
     temperature: 0.4,
@@ -221,8 +239,8 @@ export function polish(resume: AIResumeInput, scope: PolishScope) {
   return guardedRewrite(resume, scope, 'Edit this resume so it is clear, specific and easy to scan. Fix grammar and vague wording. Keep every fact.');
 }
 
-export function tailor(resume: AIResumeInput, jobDescription: string) {
-  return guardedRewrite(
+export async function tailor(resume: AIResumeInput, jobDescription: string): Promise<RewriteResult> {
+  const result = await guardedRewrite(
     resume,
     { kind: 'all' },
     'Adapt this resume for the job description below.',
@@ -240,6 +258,17 @@ export function tailor(resume: AIResumeInput, jobDescription: string) {
       '"""',
     ].join('\n'),
   );
+  // These are shown as "the job also asks for…", so each must really come from the ad and really be absent from the resume.
+  // The model sometimes pads the list with generic requirements the ad never mentions, or names a tool already in Skills.
+  const have = JSON.stringify(resume).toLowerCase();
+  const ad = jobDescription.toLowerCase();
+  const inAd = (keyword: string) => {
+    const words = keyword.toLowerCase().split(/[^\p{L}\p{N}+#]+/u).filter(w => w.length >= 3 || /[+#]/.test(w));
+    // Match on a short stem so "documentation" in the ad covers "documenting" in the keyword.
+    return words.length > 0 && words.every(w => ad.includes(w.length > 6 ? w.slice(0, 6) : w));
+  };
+  const missing = result.missingKeywords?.filter(k => inAd(k) && !have.includes(k.toLowerCase()));
+  return { ...result, missingKeywords: missing };
 }
 
 /* ── Cover letter ────────────────────────────────────────────────────────── */
@@ -268,7 +297,7 @@ export async function coverLetter(req: CoverLetterRequest): Promise<CoverLetterR
   ].join('\n');
 
   const convo = await generateJSON<{ body?: string }>({
-    system: `You write cover letters in the candidate's own voice (first person).\n\n${VOICE}`,
+    system: `You write cover letters in the candidate's own voice (first person).\n\n${VOICE}\n\n${languageRule(req.resume.language)}`,
     prompt,
     schema: { type: 'OBJECT', properties: { body: { type: 'STRING' } }, required: ['body'] },
     temperature: 0.6,
@@ -377,7 +406,7 @@ export async function linkedIn(req: LinkedInRequest): Promise<LinkedInResult> {
   ].filter(Boolean).join('\n');
 
   const convo = await generateJSON<RawDrafts>({
-    system: `You write LinkedIn profile drafts in the candidate's own voice.\n\n${VOICE}`,
+    system: `You write LinkedIn profile drafts in the candidate's own voice.\n\n${VOICE}\n\n${languageRule(req.resume.language)}`,
     prompt,
     schema: LINKEDIN_SCHEMA,
     temperature: avoid.length ? 0.8 : 0.6,

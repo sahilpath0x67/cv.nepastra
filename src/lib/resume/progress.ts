@@ -165,7 +165,7 @@ export function sectionProgress(doc: ResumeDoc, t: Translator): SectionProgress[
     },
     {
       section: 'design', state: 'done',
-      detail: t(tpl && !tpl.atsSafe ? 'sectionDetail.templateColumns' : 'sectionDetail.template', { name: tplName }),
+      detail: t(tpl && !tpl.singleColumn ? 'sectionDetail.templateColumns' : 'sectionDetail.template', { name: tplName }),
     },
   ];
 }
