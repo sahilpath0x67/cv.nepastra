@@ -373,8 +373,9 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
   .resizer-grip { opacity: 1; width: 8px; height: 48px; }
 }
 
-/* Language picker in the top bar. */
+/* Language picker in the top bar, beside Export on every screen size. */
 .lang-btn { gap: 6px; flex-shrink: 0; color: var(--text-2); }
+.lang-caret { color: var(--text-3); margin-left: -2px; }
 
 /* ── Section rail ─────────────────────────────────────────────────────────── */
 
@@ -937,7 +938,9 @@ li[data-done='true'] .check-label { color: var(--text-2); }
   .workspace[data-pane] > .side { display: flex; }
   .workspace[data-pane='editor'] .editor-body > * { max-width: none; }
   .resizer, .workspace[data-pane] > .resizer, .dock { display: none; }
-  .lang-btn { display: none; }
+  /* Phones: the language picker stays beside Export, as on desktop, with a touch-sized target. */
+  .lang-btn { height: 40px; padding: 0 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 13.5px; }
+  .doc-title { min-width: 0; }
   .workspace[data-view='edit'] > .side { display: none; }
   .workspace[data-view='side'] > .rail,
   .workspace[data-view='side'] > .editor { display: none; }
@@ -1011,6 +1014,11 @@ li[data-done='true'] .check-label { color: var(--text-2); }
   .toasts { bottom: calc(var(--mobile-nav-h) + env(safe-area-inset-bottom) + 12px); }
 }
 
+@media (max-width: 380px) {
+  /* Very narrow phones: the globe and arrow are enough; the button's label still names the language for screen readers. */
+  .lang-btn .lang-name { display: none; }
+}
+
 @media (max-width: 480px) {
   .grid-2 { grid-template-columns: 1fr; }
   .grid-2.grid-keep { grid-template-columns: 1fr 1fr; }
@@ -1025,6 +1033,48 @@ li[data-done='true'] .check-label { color: var(--text-2); }
   .nextstep-foot { padding-left: 50px; }
   .template-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .template-current-thumb { width: 84px; }
+}
+
+/* ── Touch screens (Android, iPhone, tablets) ───────────────────────────────── */
+/* Targets of at least 44px (48dp is Android's guideline for primary controls), and nothing that only appears on hover. */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 40px; }
+  .btn-icon { min-width: 44px; }
+  .btn-icon.btn-sm { min-width: 40px; }
+  .segmented button { min-height: 40px; padding: 0 14px; }
+  .menu-item { min-height: 48px; font-size: 15px; }
+  .menu { min-width: 248px; }
+  .tab { min-height: 44px; }
+  .rail-item { min-height: 44px; }
+  .check-row { min-height: 48px; }
+  .finding-more { min-height: 40px; padding-right: 10px; }
+  .doc-title { height: 40px; }
+  .swatch { width: 40px; height: 40px; }
+  .fit-pill { min-height: 40px; }
+  .entry-head { min-height: 56px; }
+  .template-card { padding: 10px 10px 14px; }
+  .chip { min-height: 32px; }
+  .coach-paths .chip { min-height: 44px; }
+  .link-btn { padding: 8px 0; }
+  .toast button { min-height: 44px; padding: 8px 12px; }
+}
+
+@media (max-width: 860px) {
+  .mobile-nav button { min-height: 56px; font-size: 12px; gap: 4px; }
+  .mobile-nav button[aria-current='page'] svg { transform: scale(1.06); }
+  .mobile-nav button[aria-current='page']::before {
+    content: ''; position: absolute; top: 6px; left: 50%; width: 52px; height: 30px; transform: translateX(-50%);
+    border-radius: 99px; background: var(--primary-soft); z-index: -1;
+  }
+  .mobile-nav button { isolation: isolate; }
+  /* While typing, the on-screen keyboard needs the room: hide the bottom bar until the field loses focus. */
+  .app:has(.editor :is(input, textarea):focus, .side :is(input, textarea):focus) {
+    grid-template-rows: calc(var(--topbar-h) + env(safe-area-inset-top)) minmax(0, 1fr) 0;
+  }
+  .app:has(.editor :is(input, textarea):focus, .side :is(input, textarea):focus) .mobile-nav { display: none; }
+  /* Focused fields scroll clear of the top bar. */
+  .input, .textarea { scroll-margin: 72px 0 24px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

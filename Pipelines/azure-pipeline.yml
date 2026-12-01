@@ -61,10 +61,15 @@ stages:
             inputs:
               sshEndpoint: $(VPS_CONNECTION)
               runOptions: inline
+              # GEMINI_API_KEY is a secret pipeline variable (Pipelines > Edit > Variables). Azure masks it in logs.
+              # It is written to a compose override file on the VPS (readable by the deploy user only), so it is
+              # never in the repository, the Docker image or the shared docker-compose.yml.
               inline: |
+                set -e
                 BUILD_ID=$(Build.BuildId)
                 IMAGE="nepastra/nepastra-cv-web:$BUILD_ID"
                 COMPOSE_FILE=/opt/apps/docker-compose.yml
+                SECRETS_FILE=/opt/apps/nepastra-cv-web.secrets.yml
 
                 echo "Pulling image $IMAGE..."
                 docker pull $IMAGE
@@ -72,7 +77,24 @@ stages:
                 echo "Updating docker-compose.yml..."
                 sed -i "s|nepastra/nepastra-cv-web:.*|$IMAGE|" $COMPOSE_FILE
 
+                GEMINI_KEY='$(GEMINI_API_KEY)'
+                case "$GEMINI_KEY" in
+                  ''|'$('*) echo "##[warning]GEMINI_API_KEY pipeline variable is not set; AI features will be off." ;;
+                  *)
+                    umask 077
+                    printf 'services:\n  nepastra-cv-web:\n    environment:\n      GEMINI_API_KEY: "%s"\n' "$GEMINI_KEY" > "$SECRETS_FILE"
+                    echo "Wrote AI key to $SECRETS_FILE" ;;
+                esac
+
+                COMPOSE="docker compose -f $COMPOSE_FILE"
+                if [ -f "$SECRETS_FILE" ]; then COMPOSE="$COMPOSE -f $SECRETS_FILE"; fi
+
                 echo "Deploying NepAstra CV Web..."
-                docker compose -f $COMPOSE_FILE up -d --no-build nepastra-cv-web 2>/dev/null || true
+                $COMPOSE up -d --no-build nepastra-cv-web
 
                 docker ps | grep nepastra-cv-web
+                if $COMPOSE exec -T nepastra-cv-web sh -c 'test -n "$GEMINI_API_KEY"'; then
+                  echo "AI key is set in the running container."
+                else
+                  echo "##[warning]The running container has no GEMINI_API_KEY; AI features will fail."
+                fi

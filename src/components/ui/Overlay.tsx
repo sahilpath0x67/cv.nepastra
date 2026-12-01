@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { createPortal } from 'react-dom';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { Icon, type IconName } from './Icon';
+import { useBackClose } from './useBackClose';
 
 /* ── Menu ─────────────────────────────────────────────────────────────────── */
 
@@ -137,6 +138,8 @@ export function Dialog({
 }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
+  // Back (Android system back, browser back) closes the dialog instead of leaving the page.
+  useBackClose(true, onClose);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input, textarea, button:not([data-close])')?.focus();

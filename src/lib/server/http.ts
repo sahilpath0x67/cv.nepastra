@@ -99,7 +99,9 @@ export function aiRoute<In, Out>(validate: (body: unknown) => In, handler: (inpu
     } catch (err) {
       if (err instanceof AIError) {
         console.error('[ai]', err.message);
-        return json({ error: err.publicMessage, code: err.code }, err.status === 429 ? 503 : err.status >= 500 ? 502 : err.status);
+        // Never 502 or 504: Cloudflare (and most proxies) replace those with their own page, which hides this message and its code from the user.
+        const status = err.code === 'ai_config' ? 500 : err.status === 429 || err.status >= 500 ? 503 : err.status;
+        return json({ error: err.publicMessage, code: err.code }, status, status === 503 ? { 'Retry-After': '30' } : {});
       }
       if (err instanceof BadRequest) return json({ error: err.message, code: err.code }, 400);
       console.error('[ai] unexpected', err);

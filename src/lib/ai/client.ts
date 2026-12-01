@@ -23,7 +23,9 @@ export async function postAI<T>(path: string, body: unknown, signal?: AbortSigna
   }
   const data = (await res.json().catch(() => null)) as (T & { error?: string; code?: string; n?: number }) | null;
   if (!res.ok || !data) {
-    throw new RequestError(data?.error || `Request failed (${res.status}).`, data?.code || 'failed', { status: res.status, ...(typeof data?.n === 'number' ? { n: data.n } : {}) });
+    // A non-JSON 5xx comes from a proxy in front of the app (e.g. Cloudflare's "error code: 502"), not from the app itself.
+    const code = data?.code || (!data && res.status >= 500 ? 'gateway' : 'failed');
+    throw new RequestError(data?.error || `Request failed (${res.status}).`, code, { status: res.status, ...(typeof data?.n === 'number' ? { n: data.n } : {}) });
   }
   return data;
 }
