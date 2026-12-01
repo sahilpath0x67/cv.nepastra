@@ -1,4 +1,5 @@
 import { AppError } from '../i18n/text';
+import { resumeWords } from '../resume/headings';
 import { displayUrl, lines, list, normalizeDoc, period, skillGroups } from '../resume/model';
 import type { ResumeDoc } from '../resume/types';
 
@@ -22,28 +23,29 @@ export function fileBase(doc: ResumeDoc, suffix = 'Resume'): string {
 
 export function toPlainText(doc: ResumeDoc): string {
   const p = doc.profile;
+  const w = resumeWords(doc.design.lang);
   const out: string[] = [];
   const section = (title: string, body: string[]) => {
     const content = body.filter(Boolean);
-    if (content.length) out.push('', title.toUpperCase(), ...content);
+    if (content.length) out.push('', w.tag === 'en' ? title.toUpperCase() : title, ...content);
   };
 
   out.push(p.name, p.title, [p.email, p.phone, p.location, displayUrl(p.linkedin), displayUrl(p.website)].filter(Boolean).join(' | '));
-  section('Summary', [p.summary]);
-  section('Experience', doc.experience.filter(e => e.role || e.org).flatMap(e => [
+  section(w.summary, [p.summary]);
+  section(w.experience, doc.experience.filter(e => e.role || e.org).flatMap(e => [
     '',
     [e.role, e.org].filter(Boolean).join(', ') + (period(e.start, e.end) ? ` (${period(e.start, e.end)})` : ''),
     ...lines(e.bullets).map(b => `- ${b}`),
   ]));
-  section('Projects', doc.projects.filter(x => x.name).flatMap(x => ['', x.name + (x.link ? ` (${displayUrl(x.link)})` : ''), ...lines(x.bullets).map(b => `- ${b}`)]));
-  section('Education', doc.education.filter(e => e.degree || e.school).flatMap(e => [
+  section(w.projects, doc.projects.filter(x => x.name).flatMap(x => ['', x.name + (x.link ? ` (${displayUrl(x.link)})` : ''), ...lines(x.bullets).map(b => `- ${b}`)]));
+  section(w.education, doc.education.filter(e => e.degree || e.school).flatMap(e => [
     [e.degree, e.school].filter(Boolean).join(', ') + (period(e.start, e.end) ? ` (${period(e.start, e.end)})` : ''),
     ...lines(e.details).map(d => `  ${d}`),
   ]));
-  section('Skills', skillGroups(doc.skills).map(g => (g.label ? `${g.label}: ` : '') + g.items.join(', ')));
-  section('Certifications', lines(doc.certifications).map(c => `- ${c}`));
-  section('Languages', [list(doc.languages).join(', ')]);
-  section('Interests', [list(doc.interests).join(', ')]);
+  section(w.skills, skillGroups(doc.skills).map(g => (g.label ? `${g.label}: ` : '') + g.items.join(', ')));
+  section(w.certifications, lines(doc.certifications).map(c => `- ${c}`));
+  section(w.languages, [list(doc.languages).join(', ')]);
+  section(w.interests, [list(doc.interests).join(', ')]);
   return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
 }
 

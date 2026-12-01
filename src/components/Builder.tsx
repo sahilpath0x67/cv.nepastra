@@ -21,10 +21,12 @@ import { matchJob } from '@/lib/resume/match';
 import { emptyDoc, forAI, isBlank, lines, matchableText, sampleDoc, uid } from '@/lib/resume/model';
 import { DEFAULT_LAYOUT, pageFit, type PageLayout } from '@/lib/resume/pages';
 import { resumeProgress, sectionProgress } from '@/lib/resume/progress';
+import { resumeWords } from '@/lib/resume/headings';
 import { review, type Finding, type Section } from '@/lib/resume/review';
 import { useDismissed } from '@/lib/resume/useDismissed';
 import { useWorkspace } from '@/lib/resume/useWorkspace';
 import { Editor } from './editor/Editor';
+import { TemplateDialog } from './editor/TemplatePicker';
 import { CoachPanel } from './panels/CoachPanel';
 import { JobPanel, type JobState } from './panels/JobPanel';
 import type { DraftTarget } from './panels/LinkedInDrafts';
@@ -47,8 +49,10 @@ const JOB_KEY = 'nepastra-cv:job';
 const PATH_KEY = 'nepastra-cv:path';
 /** Preview zoom, a per-browser convenience. */
 const ZOOM_KEY = 'nepastra-cv:zoom';
-/** Editor column width chosen with the divider. */
+/** Layout choices kept in this browser: editor width, which panes show, compact spacing. */
 const LAYOUT_KEY = 'nepastra-cv:layout';
+type Pane = 'both' | 'editor' | 'side';
+interface LayoutPrefs { editor?: number; pane?: Pane; compact?: boolean }
 
 export default function BuilderRoot() {
   return (
@@ -68,8 +72,8 @@ function Builder() {
   const { user, ready: authReady } = useUser();
   const { theme, toggle: toggleTheme } = useTheme();
 
-  const [section, setSection] = useState<Section>('profile');
-  const [side, setSide] = useState<SideTab>('preview');
+  const [section, setSectionState] = useState<Section>('profile');
+  const [side, setSideState] = useState<SideTab>('preview');
   const [mobileView, setMobileView] = useState<'edit' | 'side'>('edit');
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null);
   const [layout, setLayout] = useState<PageLayout>(DEFAULT_LAYOUT);
@@ -96,22 +100,48 @@ function Builder() {
    */
   const [exampleMode, setExampleMode] = useState<'auto' | 'on' | 'off'>('auto');
 
-  /* ── Resizable columns ── */
+  /* ── Layout: editor width, which panes show, compact spacing ── */
   const [editorW, setEditorW] = useState<number | null>(null);
+  const [pane, setPaneState] = useState<Pane>('both');
+  const [compact, setCompactState] = useState(false);
+  const prefs = useRef<LayoutPrefs>({});
   useEffect(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null');
-      if (typeof saved?.editor === 'number') setEditorW(saved.editor);
+      const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as LayoutPrefs | null;
+      if (!saved || typeof saved !== 'object') return;
+      prefs.current = saved;
+      if (typeof saved.editor === 'number') setEditorW(saved.editor);
+      if (saved.pane === 'editor' || saved.pane === 'side') setPaneState(saved.pane);
+      if (saved.compact === true) setCompactState(true);
     } catch { /* ignore */ }
   }, []);
-  const saveEditorW = (px: number) => {
-    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ editor: px })); } catch { /* ignore */ }
+  const saveLayout = (patch: LayoutPrefs) => {
+    prefs.current = { ...prefs.current, ...patch };
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(prefs.current)); } catch { /* ignore */ }
   };
+  const saveEditorW = (px: number) => saveLayout({ editor: px });
+  const setPane = (next: Pane) => { setPaneState(next); saveLayout({ pane: next }); };
+  /** Brings back a hidden pane when the user goes somewhere inside it (a rail section, a view tab, a finding). */
+  const revealPane = (which: 'editor' | 'side') => {
+    if ((which === 'editor' && pane === 'side') || (which === 'side' && pane === 'editor')) setPane('both');
+  };
+  const setCompact = (on: boolean) => { setCompactState(on); saveLayout({ compact: on }); };
+  useEffect(() => {
+    if (compact) document.documentElement.dataset.density = 'compact';
+    else delete document.documentElement.dataset.density;
+  }, [compact]);
+  const layoutChanged = editorW !== null || pane !== 'both' || compact;
   const resetLayout = () => {
     setEditorW(null);
+    setPaneState('both');
+    setCompactState(false);
+    prefs.current = {};
     try { localStorage.removeItem(LAYOUT_KEY); } catch { /* ignore */ }
     toast(t('layout.reset'));
   };
+  const setSection = (next: Section) => { setSectionState(next); revealPane('editor'); };
+  const setSide = (next: SideTab) => { setSideState(next); revealPane('side'); };
+  const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const [job, setJob] = useState<JobState>({ description: '', company: '', recipient: '', ignored: [] });
   const [aiBusy, setAiBusy] = useState<string | null>(null);
@@ -130,7 +160,8 @@ function Builder() {
   const moreBtn = useRef<HTMLButtonElement>(null);
   const toolsBtn = useRef<HTMLButtonElement>(null);
   const langBtn = useRef<HTMLButtonElement>(null);
-  const [menu, setMenu] = useState<'export' | 'more' | 'tools' | 'lang' | null>(null);
+  const layoutBtn = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<'export' | 'more' | 'tools' | 'lang' | 'layout' | null>(null);
   const closeMenu = useCallback(() => setMenu(null), []);
 
   /* ── Job ad persistence ── */
@@ -392,8 +423,10 @@ function Builder() {
       const result = await postAI<CoverLetterResult>('cover-letter', {
         resume: resumeForAI(), jobDescription: job.description, company: job.company, recipient: job.recipient, tone,
       });
-      const greeting = `Dear ${job.recipient.trim() || 'Hiring Manager'},`;
-      const signoff = `Kind regards,\n${doc.profile.name || ''}`.trim();
+      // Greeting and sign-off follow the resume's language, like the body.
+      const words = resumeWords(doc.design.lang);
+      const greeting = words.greeting(job.recipient.trim());
+      const signoff = `${words.signoff}\n${doc.profile.name || ''}`.trim();
       ws.setLetter(`${greeting}\n\n${result.body}\n\n${signoff}`);
       setLetterFlags(result.issues ? issueTexts(t, result.issues) : result.flags);
       if (previous.trim()) toast(t('toast.newDraft'), { action: { label: t('toast.restorePrevious'), run: () => ws.setLetter(previous) } });
@@ -496,7 +529,7 @@ function Builder() {
   })();
 
   const showSide = (tab: SideTab) => { setSide(tab); setMobileView('side'); };
-  const openDesign = () => { setSection('design'); setMobileView('edit'); };
+  const openTemplates = () => setTemplatesOpen(true);
   const startWithName = () => coachGo({ to: 'edit', section: 'profile', target: 'field:name' });
   const blank = isBlank(doc);
   const showExample = exampleMode === 'on' || (exampleMode === 'auto' && blank);
@@ -514,6 +547,7 @@ function Builder() {
     { id: 'saved', label: t('views.saved'), short: t('views.saved'), icon: 'folder' },
   ];
   const currentLocale = LOCALES.find(l => l.id === locale) ?? LOCALES[0];
+  const resumeLangName = LOCALES.find(l => l.id === (doc.design.lang ?? 'en'))?.native ?? 'English';
   /** On phones, these live behind "More" in the bottom bar. */
   const MORE_TABS: SideTab[] = ['job', 'letters', 'saved'];
   const reviewBadge = mustFix + worth > 0
@@ -590,6 +624,18 @@ function Builder() {
           <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
 
+        <button ref={layoutBtn} type="button" className="btn btn-ghost btn-icon hide-sm" aria-haspopup="menu" aria-expanded={menu === 'layout'} aria-label={t('layout.menu')} title={t('layout.menu')} onClick={() => setMenu(m => (m === 'layout' ? null : 'layout'))}>
+          <Icon name={pane === 'editor' ? 'panelRight' : pane === 'side' ? 'panelLeft' : 'columns'} />
+        </button>
+        <Menu anchor={layoutBtn} open={menu === 'layout'} onClose={closeMenu} label={t('layout.menu')}>
+          <MenuItem icon="columns" radio checked={pane === 'both'} onSelect={() => { setMenu(null); setPane('both'); }}>{t('layout.both')}</MenuItem>
+          <MenuItem icon="panelRight" radio checked={pane === 'editor'} onSelect={() => { setMenu(null); setPane('editor'); }}>{t('layout.editorOnly')}</MenuItem>
+          <MenuItem icon="panelLeft" radio checked={pane === 'side'} onSelect={() => { setMenu(null); setPane('side'); }}>{t('layout.sideOnly')}</MenuItem>
+          <div className="menu-sep" />
+          <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
+          <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
+        </Menu>
+
         <button ref={exportBtn} type="button" className="btn btn-primary" aria-label={t('top.export')} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
           <Icon name="download" />
           <span className="hide-sm">{t('top.export')}</span>
@@ -615,7 +661,8 @@ function Builder() {
           <div className="menu-sep" />
           <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
           <MenuItem icon={theme === 'dark' ? 'sun' : 'moon'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}</MenuItem>
-          <MenuItem icon="layout" onSelect={() => { setMenu(null); resetLayout(); }} disabled={editorW === null}>{t('menu.resetLayout')}</MenuItem>
+          <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
+          <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
           <div className="menu-sep" />
           <div className="menu-label">{t('lang.label')}</div>
           {LOCALES.map(l => (
@@ -629,7 +676,7 @@ function Builder() {
       </header>
 
       {/* ── Workspace ── */}
-      <main className="workspace" data-view={mobileView} id="editor" style={editorW ? ({ '--editor-w': `${editorW}px` } as CSSProperties) : undefined}>
+      <main className="workspace" data-view={mobileView} data-pane={pane} id="editor" style={editorW ? ({ '--editor-w': `${editorW}px` } as CSSProperties) : undefined}>
         <Editor
           ws={ws}
           section={section}
@@ -644,9 +691,23 @@ function Builder() {
           next={actions[0]}
           onCoachGo={coachGo}
           onOpenCoach={() => showSide('coach')}
+          onTemplates={openTemplates}
         />
 
-        <Resizer width={editorW} onChange={setEditorW} onCommit={saveEditorW} onReset={resetLayout} />
+        <Resizer width={editorW} onChange={setEditorW} onCommit={saveEditorW} onReset={resetLayout} onHide={setPane} />
+
+        {/* A hidden pane leaves a slim strip with one button to bring it back. */}
+        {pane !== 'both' && (
+          <button
+            type="button"
+            className={`dock dock-${pane === 'side' ? 'editor' : 'side'}`}
+            onClick={() => setPane('both')}
+            title={t(pane === 'side' ? 'layout.showEditor' : 'layout.showSide')}
+          >
+            <Icon name={pane === 'side' ? 'panelLeft' : 'panelRight'} size={18} />
+            <span className="dock-label">{t(pane === 'side' ? 'layout.showEditor' : 'layout.showSide')}</span>
+          </button>
+        )}
 
         <section className="side" aria-label={t('views.label')}>
           {side === 'preview' && (
@@ -665,7 +726,7 @@ function Builder() {
                 </button>
               )}
               <span className="spacer" />
-              <button type="button" className="btn btn-sm" onClick={openDesign} title={t('preview.templateTitle')}>
+              <button type="button" className="btn btn-sm" onClick={openTemplates} title={t('preview.templateTitle')}>
                 <Icon name="layout" size={14} />
                 <span>{t('preview.template')}<span className="tpl-name">: {templateName}</span></span>
               </button>
@@ -686,7 +747,7 @@ function Builder() {
                   <p>{showExample ? t('preview.exampleBody', { name: templateName }) : t('preview.emptyBody')}</p>
                   <div className="preview-note-actions">
                     <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>
-                    <button type="button" className="btn btn-sm" onClick={openDesign}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
+                    <button type="button" className="btn btn-sm" onClick={openTemplates}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
                     {showExample
                       ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('off')}>{t('preview.showMine')}</button>
                       : <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('on')}>{t('preview.showExample2')}</button>}
@@ -765,6 +826,7 @@ function Builder() {
                 onGoToJob={() => setSide('job')}
                 tab={lettersTab}
                 onTab={setLettersTab}
+                resumeLang={resumeLangName}
               />
             )}
             {side === 'saved' && (
@@ -826,6 +888,15 @@ function Builder() {
 
       <p className="sr-only" role="status">{busyMessage}</p>
 
+      {templatesOpen && (
+        <TemplateDialog
+          doc={doc}
+          onPick={id => ws.setDesign({ template: id })}
+          onCheckpoint={ws.checkpoint}
+          onClose={() => setTemplatesOpen(false)}
+        />
+      )}
+
       {proposal && <ProposalDialog {...proposal} onApply={applyChanges} onClose={() => setProposal(null)} />}
 
       {confirmNew && (
@@ -865,9 +936,10 @@ function Builder() {
 
 function LetterPrint({ doc, letter }: { doc: ReturnType<typeof emptyDoc>; letter: string }) {
   const p = doc.profile;
-  const date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  const words = resumeWords(doc.design.lang);
+  const date = new Date().toLocaleDateString(words.tag, { day: 'numeric', month: 'long', year: 'numeric' });
   return (
-    <article className="cv" data-font={doc.design.font} data-size="lg" style={{ padding: '20mm 22mm', ['--cv-accent' as string]: doc.design.accent }}>
+    <article className="cv" lang={words.tag} data-font={doc.design.font} data-size="lg" style={{ padding: '20mm 22mm', ['--cv-accent' as string]: doc.design.accent }}>
       <header style={{ marginBottom: '10mm' }}>
         <h1 className="cv-name" style={{ fontSize: '1.9em' }}>{p.name}</h1>
         <ul className="cv-contact">{[p.email, p.phone, p.location].filter(Boolean).map(c => <li key={c}>{c}</li>)}</ul>

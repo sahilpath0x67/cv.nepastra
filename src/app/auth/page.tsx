@@ -44,7 +44,13 @@ function message(t: Translator, err: unknown): string {
       return t('auth.errors.popupBlocked');
     case 'auth/network-request-failed':
       return t('auth.errors.network');
+    // Setup problems on the site's side, not the user's: say so, so they aren't left retrying.
+    case 'auth/unauthorized-domain':
+    case 'auth/operation-not-allowed':
+      return t('auth.errors.unavailable');
     default:
+      // Logged so a setup problem can be diagnosed from the browser console.
+      console.error('Sign-in failed:', code || err);
       return t('auth.errors.other');
   }
 }

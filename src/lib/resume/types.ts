@@ -1,12 +1,16 @@
-export type TemplateId = 'standard' | 'modern' | 'technical' | 'graduate' | 'executive' | 'compact' | 'banner' | 'photo' | 'timeline' | 'sidebar';
+export type TemplateId = 'standard' | 'modern' | 'technical' | 'graduate' | 'executive' | 'compact' | 'banner' | 'photo' | 'timeline' | 'sidebar' | 'split' | 'bold';
 export type FontId = 'serif' | 'sans' | 'garamond';
 export type SizeId = 'sm' | 'md' | 'lg';
+/** Language the resume is written in. Sets the printed section headings and the language AI drafts use. Separate from the app's interface language. */
+export type ResumeLang = 'en' | 'ne' | 'hi';
 
 export interface Design {
   template: TemplateId;
   accent: string;
   font: FontId;
   size: SizeId;
+  /** Missing in resumes saved before this setting existed; treat as English. */
+  lang?: ResumeLang;
 }
 
 export interface Profile {

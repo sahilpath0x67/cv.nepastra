@@ -1,10 +1,19 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { resumeWords } from '@/lib/resume/headings';
 import { displayUrl, hrefFor, lines, list, period, skillGroups } from '@/lib/resume/model';
 import type { ResumeDoc, TemplateId } from '@/lib/resume/types';
 
 type Block = 'summary' | 'experience' | 'projects' | 'education' | 'skills' | 'certifications' | 'languages' | 'interests';
 
 const DEFAULT_ORDER: Block[] = ['summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'languages', 'interests'];
+
+/** First letter of the first and last word, for the Bold template's monogram. */
+function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  const first = (w: string) => Array.from(w)[0] ?? '';
+  return (first(words[0]) + (words.length > 1 ? first(words[words.length - 1]) : '')).toUpperCase();
+}
 
 /**
  * Section order per single-column template. Technical leads with skills; Graduate
@@ -41,7 +50,9 @@ function Bullets({ text }: { text: string }) {
  */
 export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?: boolean }) {
   const { profile: p, design } = doc;
+  const w = resumeWords(design.lang);
   const sidebar = design.template === 'sidebar';
+  const split = design.template === 'split';
   // In Timeline's narrow date column, keep each date whole so a line can only break after the dash.
   const dates = (text: string) => (design.template === 'timeline'
     ? text.split(' – ').map(part => part.replace(/ /g, '\u00a0')).join('\u00a0– ')
@@ -65,15 +76,21 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
 
   const headerText = (
     <>
-      <h1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? 'Your Name' : '')}</h1>
-      {(p.title || ghost) && <p className={`cv-title${!p.title ? ' cv-ghost' : ''}`}>{p.title || 'Target job title'}</p>}
+      <h1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? w.ghostName : '')}</h1>
+      {(p.title || ghost) && <p className={`cv-title${!p.title ? ' cv-ghost' : ''}`}>{p.title || w.ghostTitle}</p>}
       {!sidebar && contact.length > 0 && (
         <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
       )}
     </>
   );
+  const mono = initials(p.name || (ghost ? w.ghostName : ''));
   // The Photo template sets the photo beside the name. On screen, an empty circle shows where it goes; it never prints.
-  const header = design.template === 'photo' ? (
+  const header = design.template === 'bold' ? (
+    <header className="cv-header">
+      {mono && <span className="cv-mono" aria-hidden="true">{mono}</span>}
+      <div className="cv-header-text">{headerText}</div>
+    </header>
+  ) : design.template === 'photo' ? (
     <header className="cv-header">
       {p.photo ? <img className="cv-photo" src={p.photo} alt="" /> : ghost ? <span className="cv-photo cv-photo-ghost" aria-hidden="true" /> : null}
       <div className="cv-header-text">{headerText}</div>
@@ -83,13 +100,13 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   );
 
   const summary = p.summary.trim() && (
-    <Section title={sidebar ? 'Profile' : 'Summary'}>
+    <Section title={sidebar ? w.profile : w.summary}>
       <p className="cv-summary">{p.summary.trim()}</p>
     </Section>
   );
 
   const experience = jobs.length > 0 && (
-    <Section title="Experience">
+    <Section title={w.experience}>
       {jobs.map(e => (
         <div className="cv-entry" key={e.id}>
           <div className="cv-entry-head">
@@ -108,7 +125,7 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   );
 
   const projectSection = projects.length > 0 && (
-    <Section title="Projects">
+    <Section title={w.projects}>
       {projects.map(x => (
         <div className="cv-entry" key={x.id}>
           <div className="cv-entry-head">
@@ -122,7 +139,7 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   );
 
   const education = schools.length > 0 && (
-    <Section title="Education">
+    <Section title={w.education}>
       {schools.map(e => (
         <div className="cv-entry" key={e.id}>
           <div className="cv-entry-head">
@@ -141,11 +158,11 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   );
 
   const skills = groups.length > 0 && (
-    <Section title="Skills">
+    <Section title={w.skills}>
       <div className="cv-skills">
         {groups.map((g, i) => (
           <p key={i}>
-            {g.label && <span className="cv-skill-label">{g.label}{sidebar ? '' : ': '}</span>}
+            {g.label && <span className="cv-skill-label">{g.label}{sidebar || split ? '' : ': '}</span>}
             <span>{g.items.join(', ')}</span>
           </p>
         ))}
@@ -154,36 +171,61 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   );
 
   const certifications = certs.length > 0 && (
-    <Section title="Certifications">
-      <ul className={sidebar ? 'cv-plain-list' : 'cv-bullets'}>{certs.map((c, i) => <li key={i}>{c}</li>)}</ul>
+    <Section title={w.certifications}>
+      <ul className={sidebar || split ? 'cv-plain-list' : 'cv-bullets'}>{certs.map((c, i) => <li key={i}>{c}</li>)}</ul>
     </Section>
   );
 
   const langSection = languages.length > 0 && (
-    <Section title="Languages">
-      {sidebar
+    <Section title={w.languages}>
+      {sidebar || split
         ? <ul className="cv-plain-list">{languages.map((l, i) => <li key={i}>{l}</li>)}</ul>
         : <p className="cv-inline">{languages.join(', ')}</p>}
     </Section>
   );
 
   const interestSection = interests.length > 0 && (
-    <Section title="Interests">
+    <Section title={w.interests}>
       <p className="cv-inline">{interests.join(', ')}</p>
     </Section>
   );
 
   const style = { '--cv-accent': design.accent } as CSSProperties;
   const className = `cv cv--${design.template}`;
+  // lang drives Devanagari line height and font fallback (resume.css), hyphenation, and screen-reader pronunciation.
+  const attrs = { className, lang: w.tag, 'data-font': design.font, 'data-size': design.size, style };
+
+  if (split) {
+    // Header across the page, then the main story on the left and reference details on the right.
+    return (
+      <article {...attrs}>
+        {header}
+        <div className="cv-body">
+          <div className="cv-main">
+            {summary}
+            {experience}
+            {projectSection}
+          </div>
+          <aside className="cv-aside">
+            {skills}
+            {education}
+            {certifications}
+            {langSection}
+            {interestSection}
+          </aside>
+        </div>
+      </article>
+    );
+  }
 
   if (sidebar) {
     return (
-      <article className={className} data-font={design.font} data-size={design.size} style={style}>
+      <article {...attrs}>
         <aside className="cv-aside">
           {p.photo && <img className="cv-photo" src={p.photo} alt="" />}
           {contact.length > 0 && (
             <section className="cv-section">
-              <h2 className="cv-h">Contact</h2>
+              <h2 className="cv-h">{w.contact}</h2>
               <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
             </section>
           )}
@@ -207,7 +249,7 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
     summary, experience, projects: projectSection, education, skills, certifications, languages: langSection, interests: interestSection,
   };
   return (
-    <article className={className} data-font={design.font} data-size={design.size} style={style}>
+    <article {...attrs}>
       {header}
       {(ORDER[design.template] ?? DEFAULT_ORDER).map(key => <Fragment key={key}>{blocks[key]}</Fragment>)}
     </article>

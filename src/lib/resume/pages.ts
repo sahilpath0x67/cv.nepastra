@@ -88,7 +88,7 @@ export function pageFit(layout: PageLayout, doc: ResumeDoc, essentialsDone: bool
   ];
 
   if (!essentialsDone && pages === 1) return fit('drafting', 'neutral', 'drafting', false, [], { pct });
-  if (pages > 2) return fit('long', 'danger', 'long', true, smaller, { n: pages });
+  if (pages > 2) return fit('long', 'warn', 'long', true, smaller, { n: pages });
 
   if (pages === 2) {
     if (fill < 0.2) {

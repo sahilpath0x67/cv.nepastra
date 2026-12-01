@@ -13,7 +13,7 @@ const TONES: LetterTone[] = ['direct', 'warm', 'brief'];
 
 export function LettersPanel({
   letter, onLetter, letterFlags, hasJob, company, aiBusy, onWriteLetter, onDownloadLetter, onPrintLetter,
-  linkedin, linkedinError, resumeSource, onLinkedInNote, onEditDraft, onResetDraft, onWriteLinkedIn, onDismissLinkedInError, onGoToJob, tab, onTab,
+  linkedin, linkedinError, resumeSource, onLinkedInNote, onEditDraft, onResetDraft, onWriteLinkedIn, onDismissLinkedInError, onGoToJob, tab, onTab, resumeLang,
 }: {
   letter: string;
   onLetter: (text: string) => void;
@@ -36,6 +36,8 @@ export function LettersPanel({
   /** Kept by the parent so the LinkedIn view stays open when you switch views and come back. */
   tab: 'letter' | 'linkedin';
   onTab: (tab: 'letter' | 'linkedin') => void;
+  /** Name of the resume's language, which AI drafts are written in. */
+  resumeLang: string;
 }) {
   const t = useT();
   const [tone, setTone] = useState<LetterTone>('direct');
@@ -63,7 +65,7 @@ export function LettersPanel({
         </div>
       </div>
       {/* AI follows the resume's language, never the interface language, so the checks for invented facts see the same text the user wrote. */}
-      <p className="field-help" style={{ marginBottom: 14 }}>{t('letters.aiLanguage')}</p>
+      <p className="field-help" style={{ marginBottom: 14 }}>{t('letters.aiLanguage', { lang: resumeLang })}</p>
 
       {tab === 'letter' ? (
         <>

@@ -31,8 +31,10 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 ## Features
 
 - **Editor**: profile, experience, education, projects, skills, and a **More** section for certifications, languages and interests. A progress card shows which essentials are still missing and links to the next step. Autosaves to the browser; signed-in users can sync copies to their account.
-- **Five templates** (Standard, Modern, Executive, Compact, Sidebar). The first four are single-column and safest for applicant tracking systems; Sidebar uses two columns, and Review says so when it's selected. Three typefaces, three sizes, any accent colour. Live A4 preview with page-break markers that match the printed output.
-- **Export**: PDF through the browser's print engine (real, selectable text, so ATS parsers can read it), Word (.docx), plain text, and a JSON backup that can be re-imported.
+- **Twelve templates** grouped by use (traditional, modern, technical, early career, creative), chosen from a gallery opened beside the preview. Nine are one column; Split, Timeline and Sidebar place content side by side, which some job portals read out of order, and the gallery and Review say so. No template is claimed to guarantee a shortlist. Three typefaces, three sizes, any accent colour. Live A4 preview with page-break markers that match the printed output.
+- **Languages**: the interface is in English, Nepali or Hindi. Each resume also has its own **resume language** (Design), which sets the printed headings, the page's `lang` attribute and the language AI drafts are written in. Changing the interface language never changes the resume. Resume typefaces fall back to Noto Serif/Sans Devanagari, and the Word export sets a Devanagari font for complex script.
+- **Layout**: drag the divider between editor and preview (arrow keys work too), hide either pane, or switch to compact spacing from the Layout menu. All of it is remembered in the browser and can be reset.
+- **Export**: PDF through the browser's print engine (real, selectable text that job portals can extract), Word (.docx), plain text, and a JSON backup that can be re-imported.
 - **Review**: deterministic checks as you type, no AI and no made-up "ATS score". It covers:
   - missing contact details
   - weak, overlong or first-person bullets in experience and projects

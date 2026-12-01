@@ -125,8 +125,12 @@ function normalizeNumber(raw: string): string[] {
   return [...new Set([base, expanded])];
 }
 
-/** All numbers mentioned in a text, normalised so "50k", "50,000" and "$50000" compare equal. */
+/** Devanagari digits (०–९) as ASCII, so a Nepali or Hindi draft can't slip an invented "५०%" past the number check. */
+const ascii = (text: string) => text.replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x0966));
+
+/** All numbers mentioned in a text, normalised so "50k", "50,000", "$50000" and "५०,०००" compare equal. */
 export function numbersIn(text: string): Set<string> {
+  text = ascii(text);
   const found = new Set<string>();
   const re = /[$€£₹]?\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn|b)?\b/gi;
   for (const m of text.match(re) ?? []) normalizeNumber(m).forEach(n => found.add(n));
@@ -138,6 +142,7 @@ export function numbersIn(text: string): Set<string> {
 
 /** Numbers present in `output` that do not appear anywhere in `source`. */
 export function inventedNumbers(output: string, source: string | Set<string>): string[] {
+  output = ascii(output);
   const known = typeof source === 'string' ? numbersIn(source) : source;
   const invented: string[] = [];
   const re = /[$€£₹]?\d[\d,]*(?:\.\d+)?\s?(?:k|m|bn|b)?%?/gi;

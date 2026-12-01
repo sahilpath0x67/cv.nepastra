@@ -46,7 +46,7 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return;
-    const first = ref.current?.querySelector<HTMLElement>('[role="menuitem"]');
+    const first = ref.current?.querySelector<HTMLElement>('[role^="menuitem"]');
     first?.focus();
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -61,7 +61,7 @@ export function Menu({
       if (e.key === 'Tab') onClose();
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
+        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
         const i = items.indexOf(document.activeElement as HTMLElement);
         items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
       }
@@ -83,9 +83,13 @@ export function Menu({
   );
 }
 
-export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lang }: {
+export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lang, checked, radio }: {
   /** Language of the label, when it differs from the interface (the language picker). */
   lang?: string;
+  /** Set for options that are on or off, so screen readers announce the state. */
+  checked?: boolean;
+  /** With `checked`: one of a set (menuitemradio) rather than a toggle (menuitemcheckbox). */
+  radio?: boolean;
   icon?: IconName;
   children: ReactNode;
   hint?: string;
@@ -94,7 +98,16 @@ export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lan
   danger?: boolean;
 }) {
   return (
-    <button type="button" role="menuitem" className="menu-item" onClick={onSelect} disabled={disabled} lang={lang} style={danger ? { color: 'var(--danger)' } : undefined}>
+    <button
+      type="button"
+      role={checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}
+      aria-checked={checked}
+      className="menu-item"
+      onClick={onSelect}
+      disabled={disabled}
+      lang={lang}
+      style={danger ? { color: 'var(--danger)' } : undefined}
+    >
       {icon && <Icon name={icon} />}
       <span>{children}</span>
       {hint && <span className="menu-hint">{hint}</span>}
@@ -111,6 +124,7 @@ export function Dialog({
   children,
   footer,
   small,
+  wide,
 }: {
   title: string;
   subtitle?: ReactNode;
@@ -118,6 +132,8 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   small?: boolean;
+  /** For galleries: nearly the full viewport width. */
+  wide?: boolean;
 }) {
   const t = useT();
   const ref = useRef<HTMLDivElement>(null);
@@ -147,7 +163,7 @@ export function Dialog({
 
   return createPortal(
     <div className="scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
-      <div ref={ref} className={`dialog${small ? ' dialog-sm' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div ref={ref} className={`dialog${small ? ' dialog-sm' : ''}${wide ? ' dialog-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby="dialog-title">
         <div className="dialog-head row" style={{ alignItems: 'flex-start' }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 id="dialog-title" className="dialog-title">{title}</h2>
