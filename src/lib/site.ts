@@ -16,7 +16,7 @@ export const SITE = {
    * Google Analytics 4 measurement ID, e.g. "G-ABC123XYZ9". Empty turns analytics off.
    * Create it at analytics.google.com → Admin → Data streams → Web.
    */
-  gaId: process.env.NEXT_PUBLIC_GA_ID || '',
+  gaId: process.env.NEXT_PUBLIC_GA_ID || 'G-6HNQM617M0',
   /**
    * Google Search Console "HTML tag" token (only the content="…" value).
    * Not needed if the domain is verified with a DNS TXT record (recommended).

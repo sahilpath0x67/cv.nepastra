@@ -126,7 +126,7 @@ Everything except the AI tools works without an API key.
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | no | Search Console "HTML tag" token. Not needed with DNS verification. |
 | `NEXT_PUBLIC_BING_SITE_VERIFICATION` | no | Bing Webmaster Tools token. |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | no | Set to `cv.nepastra.com` to serve Google sign-in from this domain (see below). |
-| `NEXT_PUBLIC_FIREBASE_*` | no | Overrides the built-in Firebase web config (`resume-ananta` project). |
+| `NEXT_PUBLIC_FIREBASE_*` | no | Overrides the built-in Firebase web config (`nepastra-d76ec` project). |
 
 `NEXT_PUBLIC_*` values are inlined at build time. The Docker build ignores `.env` files, so pass them as build arguments (`docker build --build-arg NEXT_PUBLIC_GA_ID=G-…`) or set the fallbacks in `src/lib/site.ts`.
 
@@ -135,7 +135,7 @@ Everything except the AI tools works without an API key.
 - Saved resumes live in `users/{uid}.cvs`, the same place the previous version stored them, so existing saves still load (they are migrated on read).
 - Deploy the included rules so users can only touch their own document: `firebase deploy --only firestore:rules`.
 - **Google sign-in needs the live domain authorised.** Firebase Console → Authentication → Settings → Authorized domains → add `cv.nepastra.com`. Without it every Google sign-in on the site fails with `auth/unauthorized-domain` (the sign-in page says Google sign-in isn't turned on, and the console names the domain to add). Also check Authentication → Sign-in method → Google is enabled.
-- Optional, recommended: serve the sign-in handler from this domain, so Google's screen says "continue to cv.nepastra.com" instead of `resume-ananta.firebaseapp.com`. `next.config.mjs` already proxies `/__/auth/*`. Add `https://cv.nepastra.com/__/auth/handler` to the OAuth client's Authorized redirect URIs (Google Cloud Console → APIs & Services → Credentials → the "Web client (auto created by Google Service)"), then build with `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=cv.nepastra.com`.
+- Optional, recommended: serve the sign-in handler from this domain, so Google's screen says "continue to cv.nepastra.com" instead of `nepastra-d76ec.firebaseapp.com`. `next.config.mjs` already proxies `/__/auth/*`. Add `https://cv.nepastra.com/__/auth/handler` to the OAuth client's Authorized redirect URIs (Google Cloud Console → APIs & Services → Credentials → the "Web client (auto created by Google Service)"), then build with `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=cv.nepastra.com`.
 - Sign-in uses a popup and falls back to a full-page redirect when the browser blocks popups. In-app browsers (Facebook, Instagram, LinkedIn, TikTok, Android WebViews), where Google refuses sign-in, get a notice with a copy-link button.
 - The Firebase web config in `src/lib/firebase.ts` is public by design; access is controlled by `firestore.rules`.
 
