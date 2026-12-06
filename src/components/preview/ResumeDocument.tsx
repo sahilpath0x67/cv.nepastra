@@ -81,7 +81,11 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
     : text);
 
   const contact = [
-    p.email && link(`mailto:${p.email}`, p.email),
+    // Decorative pages split the address with a tag so it isn't a literal email in the HTML: Cloudflare's
+    // email obfuscation would otherwise rewrite it to "[email protected]" and add a render-blocking script.
+    p.email && (decorative
+      ? <span>{p.email.split('@')[0]}<span>@</span>{p.email.split('@').slice(1).join('@')}</span>
+      : link(`mailto:${p.email}`, p.email)),
     p.phone && <span>{p.phone}</span>,
     p.location && <span>{p.location}</span>,
     p.linkedin && link(hrefFor(p.linkedin), displayUrl(p.linkedin)),
