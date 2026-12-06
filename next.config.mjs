@@ -11,6 +11,10 @@ const nextConfig = {
   output: 'standalone',
   // Trace files from this folder only, even if a lockfile exists higher up.
   outputFileTracingRoot: dirname(fileURLToPath(import.meta.url)),
+  experimental: {
+    // CSS goes into the HTML instead of separate render-blocking files: faster first paint on phones.
+    inlineCss: true,
+  },
   async rewrites() {
     return [
       // Firebase's sign-in handler, served from this domain. Lets the Google sign-in screen name
