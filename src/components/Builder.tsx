@@ -43,7 +43,7 @@ import { Resizer } from './ui/Resizer';
 import { reveal } from './ui/reveal';
 import { TabList, tabPanelProps } from './ui/Tabs';
 import { useBackClose } from './ui/useBackClose';
-import { useTheme } from './ThemeToggle';
+import { ThemeButton, useTheme } from './ThemeToggle';
 
 type SideTab = 'preview' | 'coach' | 'review' | 'job' | 'letters' | 'saved';
 const JOB_KEY = 'nepastra-cv:job';
@@ -644,24 +644,29 @@ function Builder() {
       <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={e => { importFile(e.target.files?.[0]); e.target.value = ''; }} />
 
       {/* ── Top bar ── */}
+      {/* Three groups on a centred grid: the document (left), views (centre), actions (right). */}
       <header className="topbar">
-        <Link href="/" className="brand" aria-label={t('top.home')}>
-          <BrandMark />
-          <span className="brand-name">NepAstra<span className="brand-sub"> CV</span></span>
-        </Link>
-        <span className="topbar-divider hide-sm" />
-        <input
-          className="doc-title"
-          value={doc.label}
-          onChange={e => ws.setText('label', e.target.value)}
-          aria-label={t('top.docName')}
-          title={t('top.docName')}
-          size={Math.max(8, Math.min(28, doc.label.length + 1))}
-        />
-        <span className="save-state hide-sm" aria-live="polite">
-          <span className={`save-dot ${status.dot}`} />
-          <span className="save-text">{status.text}</span>
-        </span>
+        <div className="topbar-start">
+          <Link href="/" className="brand" aria-label={t('top.home')}>
+            <BrandMark />
+            <span className="brand-name">NepAstra<span className="brand-sub"> CV</span></span>
+          </Link>
+          <span className="topbar-divider hide-sm" />
+          <div className="doc-meta">
+            <input
+              className="doc-title"
+              value={doc.label}
+              onChange={e => ws.setText('label', e.target.value)}
+              aria-label={t('top.docName')}
+              title={t('top.docName')}
+              size={Math.max(8, Math.min(24, doc.label.length + 1))}
+            />
+            <span className="save-state hide-sm" aria-live="polite" title={status.text}>
+              <span className={`save-dot ${status.dot}`} />
+              <span className="save-text">{status.text}</span>
+            </span>
+          </div>
+        </div>
 
         <nav className="topnav" aria-label={t('views.label')}>
           <TabList
@@ -677,7 +682,9 @@ function Builder() {
           />
         </nav>
 
-        <button ref={langBtn} type="button" className="btn btn-ghost btn-sm lang-btn" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
+        <div className="topbar-end">
+        <div className="topbar-tools">
+        <button ref={langBtn} type="button" className="btn btn-ghost lang-btn" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
           <Icon name="globe" size={16} />
           <span className="lang-name" lang={currentLocale.tag}>{currentLocale.native}</span>
           <span className="lang-code" lang={currentLocale.tag} aria-hidden="true">{Array.from(currentLocale.native).slice(0, 2).join('').toUpperCase()}</span>
@@ -690,11 +697,13 @@ function Builder() {
           ))}
         </Menu>
 
-        <button type="button" className="btn btn-ghost btn-icon hide-sm hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
+        <ThemeButton label={t('top.darkTheme')} className="btn btn-ghost btn-icon hide-md" />
+
+        <button type="button" className="btn btn-ghost btn-icon hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
           <Icon name="undo" />
         </button>
 
-        <button ref={layoutBtn} type="button" className="btn btn-ghost btn-icon hide-sm" aria-haspopup="menu" aria-expanded={menu === 'layout'} aria-label={t('layout.menu')} title={t('layout.menu')} onClick={() => setMenu(m => (m === 'layout' ? null : 'layout'))}>
+        <button ref={layoutBtn} type="button" className="btn btn-ghost btn-icon hide-lg" aria-haspopup="menu" aria-expanded={menu === 'layout'} aria-label={t('layout.menu')} title={t('layout.menu')} onClick={() => setMenu(m => (m === 'layout' ? null : 'layout'))}>
           <Icon name={pane === 'editor' ? 'panelRight' : pane === 'side' ? 'panelLeft' : 'columns'} />
         </button>
         <Menu anchor={layoutBtn} open={menu === 'layout'} onClose={closeMenu} label={t('layout.menu')}>
@@ -706,13 +715,16 @@ function Builder() {
           <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
         </Menu>
 
+        </div>
+        <span className="topbar-divider hide-md" />
+
         {authReady && !user && (
-          <Link href="/auth?next=/builder" className="btn btn-ghost hide-md topbar-signin">{t('menu.signIn')}</Link>
+          <Link href="/auth?next=/builder" className="btn btn-ghost hide-xl topbar-signin">{t('menu.signIn')}</Link>
         )}
 
-        <button ref={exportBtn} type="button" className="btn btn-primary" aria-label={t('top.export')} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
+        <button ref={exportBtn} type="button" className="btn btn-primary topbar-export" aria-label={t('top.export')} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
           <Icon name="download" />
-          <span className="hide-sm">{t('top.export')}</span>
+          <span className="export-label">{t('top.export')}</span>
         </button>
         <Menu anchor={exportBtn} open={menu === 'export'} onClose={closeMenu} label={t('top.export')}>
           <MenuItem icon="printer" hint="Ctrl+P" onSelect={() => print('resume')}>{t('export.pdf')}</MenuItem>
@@ -724,8 +736,9 @@ function Builder() {
         </Menu>
 
         <button ref={moreBtn} type="button" className="btn btn-ghost btn-icon" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label={t(user ? 'top.account' : 'top.more')} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}>
-          {user ? <span className="avatar">{user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials}</span> : <Icon name="more" />}
+          {user ? <span className="avatar">{user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials}</span> : <Icon name="more" size={20} strokeWidth={2.25} />}
         </button>
+        </div>
         <Menu anchor={moreBtn} open={menu === 'more'} onClose={closeMenu} label={t('top.more')}>
           {user && <div className="menu-label">{user.email}</div>}
           <MenuItem icon="plus" onSelect={() => { setMenu(null); if (isBlank(doc)) startNew(); else setConfirmNew(true); }}>{t('menu.newResume')}</MenuItem>
@@ -734,7 +747,7 @@ function Builder() {
           <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>{t('menu.saved')}</MenuItem>
           <div className="menu-sep" />
           <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
-          <MenuItem icon={theme === 'dark' ? 'sun' : 'moon'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}</MenuItem>
+          <MenuItem icon="moon" checked={theme === 'dark'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t('top.darkTheme')}</MenuItem>
           <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
           <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
           <div className="menu-sep" />

@@ -681,6 +681,7 @@ export const hi: Messages = {
   },
 
   letters: {
+    writeOwn: 'ख़ुद लिखें',
     title: 'पत्र',
     type: 'पत्र का प्रकार',
     cover: 'कवर लेटर',

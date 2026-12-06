@@ -1,22 +1,22 @@
 import { NextResponse, type NextRequest } from 'next/server';
+import { SITE } from '@/lib/site';
 
 /**
- * One address per page for search engines: send plain-HTTP visits to HTTPS.
+ * One address per page for search engines: send plain-HTTP visits to HTTPS on
+ * the canonical domain.
  *
  * Only acts on Cloudflare's CF-Visitor header, which records the scheme the
  * visitor actually used. Other proxy headers (X-Forwarded-Proto) can describe
- * the Cloudflare-to-origin hop instead and would cause a redirect loop.
- * Local development and direct requests have no CF-Visitor and pass through.
+ * the Cloudflare-to-origin hop instead and would cause a redirect loop. The
+ * target is the canonical site URL, not the Host header, which a proxy between
+ * Cloudflare and the app may rewrite. Local development and direct requests
+ * have no CF-Visitor and pass through.
  */
 export function middleware(req: NextRequest) {
   const visitor = req.headers.get('cf-visitor');
   if (visitor && /"scheme"\s*:\s*"http"/.test(visitor)) {
-    const url = req.nextUrl.clone();
-    url.protocol = 'https:';
-    url.port = '';
-    const host = req.headers.get('host');
-    if (host) url.host = host;
-    return NextResponse.redirect(url, 301);
+    const { pathname, search } = req.nextUrl;
+    return NextResponse.redirect(`${SITE.url}${pathname}${search}`, 301);
   }
   return NextResponse.next();
 }

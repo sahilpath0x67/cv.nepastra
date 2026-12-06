@@ -683,6 +683,7 @@ export const en = {
   },
 
   letters: {
+    writeOwn: 'Write it myself',
     title: 'Letters',
     type: 'Letter type',
     cover: 'Cover letter',

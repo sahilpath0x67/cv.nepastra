@@ -16,7 +16,7 @@ export interface SiteCopy {
   /** Home page path for this language. */
   home: string;
   meta: { title: string; description: string; templatesTitle: string; templatesDescription: string };
-  nav: { label: string; templates: string; how: string; faq: string; signIn: string; cta: string; continue: string; menu: string };
+  nav: { label: string; templates: string; how: string; faq: string; signIn: string; cta: string; continue: string; menu: string; theme: string };
   hero: { title: string; lead: string; cta: string; secondary: string; facts: string[]; visualLabel: string };
   /** The floating Review card in the hero: real finding text from the builder. */
   finding: { label: string; title: string; why: string; fix: string };
@@ -50,7 +50,7 @@ export const en: SiteCopy = {
     templatesDescription:
       'Free resume and CV templates for job portals, email and print: Standard, Modern, Technical, Graduate, Executive and more. Every template prints on A4 exactly as shown.',
   },
-  nav: { label: 'Main', templates: 'Templates', how: 'How it works', faq: 'FAQ', signIn: 'Sign in', cta: 'Build my resume', continue: 'Continue my resume', menu: 'Menu' },
+  nav: { label: 'Main', templates: 'Templates', how: 'How it works', faq: 'FAQ', signIn: 'Sign in', cta: 'Build my resume', continue: 'Continue my resume', menu: 'Menu', theme: 'Dark theme' },
   hero: {
     title: 'Build a clear, professional resume in one sitting.',
     lead:
@@ -152,7 +152,7 @@ export const ne: SiteCopy = {
     templatesTitle: 'रिजुमे टेम्प्लेट: १२ निःशुल्क A4 डिजाइन',
     templatesDescription: 'जागिर पोर्टल, इमेल र छपाइका लागि निःशुल्क रिजुमे र CV टेम्प्लेट। हरेक टेम्प्लेट देखिएजस्तै A4 मा छापिन्छ।',
   },
-  nav: { label: 'मुख्य', templates: 'टेम्प्लेट', how: 'कसरी काम गर्छ', faq: 'प्रश्नहरू', signIn: 'साइन इन', cta: 'रिजुमे बनाउनुहोस्', continue: 'रिजुमे जारी राख्नुहोस्', menu: 'मेनु' },
+  nav: { label: 'मुख्य', templates: 'टेम्प्लेट', how: 'कसरी काम गर्छ', faq: 'प्रश्नहरू', signIn: 'साइन इन', cta: 'रिजुमे बनाउनुहोस्', continue: 'रिजुमे जारी राख्नुहोस्', menu: 'मेनु', theme: 'गाढा थिम' },
   hero: {
     title: 'एकै बसाइमा सफा, व्यावसायिक रिजुमे बनाउनुहोस्।',
     lead:
@@ -254,7 +254,7 @@ export const hi: SiteCopy = {
     templatesTitle: 'रिज़्यूमे टेम्पलेट: 12 मुफ़्त A4 डिज़ाइन',
     templatesDescription: 'जॉब पोर्टल, ईमेल और प्रिंट के लिए मुफ़्त रिज़्यूमे और CV टेम्पलेट। हर टेम्पलेट A4 पर वैसा ही छपता है जैसा दिखता है।',
   },
-  nav: { label: 'मुख्य', templates: 'टेम्पलेट', how: 'कैसे काम करता है', faq: 'सवाल-जवाब', signIn: 'साइन इन', cta: 'रिज़्यूमे बनाएँ', continue: 'रिज़्यूमे जारी रखें', menu: 'मेनू' },
+  nav: { label: 'मुख्य', templates: 'टेम्पलेट', how: 'कैसे काम करता है', faq: 'सवाल-जवाब', signIn: 'साइन इन', cta: 'रिज़्यूमे बनाएँ', continue: 'रिज़्यूमे जारी रखें', menu: 'मेनू', theme: 'गहरी थीम' },
   hero: {
     title: 'एक ही बार में साफ़-सुथरा, प्रोफ़ेशनल रिज़्यूमे बनाएँ।',
     lead:
