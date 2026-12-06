@@ -39,7 +39,6 @@ export function SavedPanel({ user, ready, items, loading, error, currentId, isLi
     return (
       <div className="panel">
         <h1 className="panel-title">{t('saved.title')}</h1>
-        <p className="panel-lead">{t('saved.leadSignedOut')}</p>
         <div className="card">
           <div className="empty" style={{ padding: '24px 12px' }}>
             <Icon name="cloud" size={28} style={{ color: 'var(--text-3)', margin: '0 auto 10px' }} />

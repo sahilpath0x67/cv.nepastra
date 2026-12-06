@@ -20,23 +20,14 @@ export interface SiteCopy {
   hero: { title: string; lead: string; cta: string; secondary: string; facts: string[]; visualLabel: string };
   /** The floating Review card in the hero: real finding text from the builder. */
   finding: { label: string; title: string; why: string; fix: string };
-  how: { kicker: string; title: string; steps: { title: string; body: string }[] };
-  templates: { kicker: string; title: string; lead: string; all: string; use: string; oneColumn: string; columns: string; photo: string };
-  features: { kicker: string; title: string; items: { icon: IconName; title: string; body: string }[] };
-  proof: {
-    kicker: string; title: string; lead: string;
-    beforeLabel: string; before: string;
-    findingLabel: string; findingTitle: string;
-    afterLabel: string; after: string; note: string;
-  };
-  faq: { kicker: string; title: string; items: { q: string; a: string }[] };
+  how: { title: string; steps: { title: string; body: string }[] };
+  templates: { title: string; lead: string; all: string; use: string; oneColumn: string; columns: string; photo: string };
+  features: { title: string; items: { icon: IconName; title: string; body: string }[] };
+  faq: { title: string; items: { q: string; a: string }[] };
   final: { title: string; lead: string; cta: string };
   footer: { tagline: string; product: string; builder: string; templates: string; privacy: string; signIn: string; languages: string; rights: string };
   templatesPage: { title: string; lead: string; groups: Record<'traditional' | 'modern' | 'technical' | 'early' | 'creative', string>; columnsNote: string };
 }
-
-const BEFORE = 'Responsible for handling customer complaints and refunds';
-const AFTER = 'Resolved about 30 customer complaints a week and processed refunds within two days';
 
 export const en: SiteCopy = {
   lang: 'en',
@@ -54,7 +45,7 @@ export const en: SiteCopy = {
   hero: {
     title: 'Build a clear, professional resume in one sitting.',
     lead:
-      'Type what you did, rough notes are fine. NepAstra CV lays it out on a real A4 page as you go, points out weak bullets and missing details, and exports a PDF or Word file that job portals can read.',
+      'Type rough notes about your work. NepAstra CV lays them out on an A4 page, flags weak lines, and exports a PDF or Word file.',
     cta: 'Build my resume',
     secondary: 'Browse templates',
     facts: ['Free, no sign-up', 'English, नेपाली, हिन्दी', 'PDF and Word export'],
@@ -67,18 +58,16 @@ export const en: SiteCopy = {
     fix: 'Lead with the action: “Built”, “Ran”, “Cut”, “Wrote”.',
   },
   how: {
-    kicker: 'How it works',
-    title: 'From blank page to sent in three steps',
+    title: 'How it works',
     steps: [
-      { title: 'Write it down', body: 'Fill in your experience, education and skills. Rough notes are fine; the page lays itself out as you type.' },
-      { title: 'Fix what Review finds', body: 'Checks for weak bullets, missing contact details, date mistakes and page length. Each one says why it matters and how to fix it.' },
-      { title: 'Export and apply', body: 'Download a PDF with real, selectable text, a Word file, or plain text to paste into online forms.' },
+      { title: 'Write it down', body: 'Experience, education, skills. Rough notes are fine.' },
+      { title: 'Fix what Review finds', body: 'Weak bullets, missing details, date mistakes and page length, each with a fix.' },
+      { title: 'Export and apply', body: 'PDF, Word, or plain text for online forms.' },
     ],
   },
   templates: {
-    kicker: 'Templates',
-    title: '12 templates, each made for a purpose',
-    lead: 'One-column layouts for job portals, two-column layouts for email and print. Every template prints on A4 exactly as it looks on screen.',
+    title: '12 free templates',
+    lead: 'One column for job portals, two columns for email and print.',
     all: 'See all 12 templates',
     use: 'Use {name}',
     oneColumn: 'One column',
@@ -86,31 +75,17 @@ export const en: SiteCopy = {
     photo: 'Photo',
   },
   features: {
-    kicker: 'Why NepAstra CV',
-    title: 'Help where it matters, nothing you don’t need',
+    title: 'What’s included',
     items: [
-      { icon: 'listCheck', title: 'Review that explains itself', body: 'No made-up “ATS score”. Every check says what triggered it, how to fix it, and when it’s fine to dismiss.' },
-      { icon: 'pen', title: 'AI that can’t invent facts', body: 'Rewrite bullets or tailor them to a job ad. Numbers and claims that weren’t in your text are flagged, and nothing changes until you approve it.' },
-      { icon: 'target', title: 'Match a job ad', body: 'Paste a job ad to see which of its key terms your resume already covers and which are missing.' },
-      { icon: 'mail', title: 'Cover letter and LinkedIn', body: 'Draft a cover letter for the job and LinkedIn headlines from the resume you already wrote.' },
-      { icon: 'globe', title: 'Nepali and Hindi resumes', body: 'Write your resume in English, Nepali or Hindi, with Devanagari fonts that print cleanly.' },
-      { icon: 'cloud', title: 'Private by default', body: 'Your resume stays in your browser. Sign in only if you want it saved to your account.' },
+      { icon: 'listCheck', title: 'Review that explains itself', body: 'Each check says why, and how to fix it. No made-up “ATS score”.' },
+      { icon: 'pen', title: 'AI that can’t invent facts', body: 'Rewrites and tailors your bullets. Nothing changes until you approve it.' },
+      { icon: 'target', title: 'Match a job ad', body: 'See which of an ad’s key terms your resume covers.' },
+      { icon: 'mail', title: 'Cover letter and LinkedIn', body: 'Drafted from the resume you already wrote.' },
+      { icon: 'globe', title: 'Nepali and Hindi resumes', body: 'With Devanagari fonts that print cleanly.' },
+      { icon: 'cloud', title: 'Private by default', body: 'Your resume stays in your browser unless you sign in.' },
     ],
   },
-  proof: {
-    kicker: 'Review',
-    title: 'Catches what proofreading misses',
-    lead: 'Checks run in your browser as you type. Here is a real one.',
-    beforeLabel: 'You wrote',
-    before: BEFORE,
-    findingLabel: 'Review says',
-    findingTitle: 'Starts with “Responsible for”',
-    afterLabel: 'You rewrite it',
-    after: AFTER,
-    note: 'With your own numbers. AI rewrites keep to the facts you give them, too.',
-  },
   faq: {
-    kicker: 'FAQ',
     title: 'Questions people ask',
     items: [
       { q: 'Is NepAstra CV really free?', a: 'Yes. Building, reviewing and exporting your resume as PDF, Word or text is free, with no watermark. The AI tools have a daily limit per person to keep them free for everyone.' },
@@ -156,7 +131,7 @@ export const ne: SiteCopy = {
   hero: {
     title: 'एकै बसाइमा सफा, व्यावसायिक रिजुमे बनाउनुहोस्।',
     lead:
-      'तपाईंले गरेको काम लेख्नुहोस्, कच्चा टिपोट भए पनि हुन्छ। NepAstra CV ले टाइप गर्दै जाँदा त्यसलाई A4 पानामा मिलाउँछ, कमजोर बुँदा र छुटेका विवरण देखाउँछ, अनि जागिर पोर्टलले पढ्न सक्ने PDF वा Word फाइल दिन्छ।',
+      'आफ्नो कामबारे कच्चा टिपोट लेख्नुहोस्। NepAstra CV ले त्यसलाई A4 पानामा मिलाउँछ, कमजोर लाइन देखाउँछ, अनि PDF वा Word फाइल दिन्छ।',
     cta: 'रिजुमे बनाउनुहोस्',
     secondary: 'टेम्प्लेट हेर्नुहोस्',
     facts: ['निःशुल्क, खाता चाहिँदैन', 'English, नेपाली, हिन्दी', 'PDF र Word'],
@@ -169,18 +144,16 @@ export const ne: SiteCopy = {
     fix: 'कामबाट सुरु गर्नुहोस्: “Built”, “Ran”, “Cut”, “Wrote”।',
   },
   how: {
-    kicker: 'कसरी काम गर्छ',
-    title: 'तीन चरणमा खाली पानादेखि आवेदनसम्म',
+    title: 'कसरी काम गर्छ',
     steps: [
-      { title: 'लेख्नुहोस्', body: 'अनुभव, शिक्षा र सीप भर्नुहोस्। कच्चा टिपोट भए पनि हुन्छ; टाइप गर्दै जाँदा पाना आफैं मिलिन्छ।' },
-      { title: 'समीक्षाले देखाएको सच्याउनुहोस्', body: 'कमजोर बुँदा, छुटेका सम्पर्क विवरण, मितिका गल्ती र पानाको लम्बाइ जाँचिन्छ। हरेक सुझावले किन र कसरी सच्याउने भन्छ।' },
-      { title: 'डाउनलोड गरी आवेदन दिनुहोस्', body: 'छान्न मिल्ने वास्तविक टेक्स्टसहितको PDF, Word फाइल, वा अनलाइन फारममा टाँस्न सादा टेक्स्ट लिनुहोस्।' },
+      { title: 'लेख्नुहोस्', body: 'अनुभव, शिक्षा, सीप। कच्चा टिपोट भए पनि हुन्छ।' },
+      { title: 'समीक्षाले देखाएको सच्याउनुहोस्', body: 'कमजोर बुँदा, छुटेका विवरण, मितिका गल्ती र पानाको लम्बाइ, हरेकको समाधानसहित।' },
+      { title: 'डाउनलोड गरी आवेदन दिनुहोस्', body: 'PDF, Word, वा अनलाइन फारमका लागि सादा टेक्स्ट।' },
     ],
   },
   templates: {
-    kicker: 'टेम्प्लेट',
-    title: '१२ टेम्प्लेट, हरेक आफ्नै कामका लागि',
-    lead: 'जागिर पोर्टलका लागि एक स्तम्भ, इमेल र छपाइका लागि दुई स्तम्भ। हरेक टेम्प्लेट स्क्रिनमा जस्तो देखिन्छ, A4 मा ठ्याक्कै त्यस्तै छापिन्छ।',
+    title: '१२ निःशुल्क टेम्प्लेट',
+    lead: 'जागिर पोर्टलका लागि एक स्तम्भ, इमेल र छपाइका लागि दुई स्तम्भ।',
     all: 'सबै १२ टेम्प्लेट हेर्नुहोस्',
     use: '{name} प्रयोग गर्नुहोस्',
     oneColumn: 'एक स्तम्भ',
@@ -188,31 +161,17 @@ export const ne: SiteCopy = {
     photo: 'फोटो',
   },
   features: {
-    kicker: 'किन NepAstra CV',
-    title: 'चाहिने ठाउँमा सहयोग, नचाहिने कुरा केही छैन',
+    title: 'यसमा के छ',
     items: [
-      { icon: 'listCheck', title: 'आफैं कारण बताउने समीक्षा', body: 'नक्कली “ATS स्कोर” छैन। हरेक जाँचले के कारणले देखियो, कसरी सच्याउने, र कहिले हटाए पनि हुन्छ भन्छ।' },
-      { icon: 'pen', title: 'तथ्य नबनाउने AI', body: 'AI ले बुँदा पुनर्लेखन गर्छ वा जागिर विज्ञापनअनुसार मिलाउँछ। तपाईंको टेक्स्टमा नभएका अङ्क र दाबीमा चिन्ह लाग्छ, र तपाईंले स्वीकृति नदिएसम्म केही बदलिँदैन।' },
-      { icon: 'target', title: 'जागिर विज्ञापनसँग मिलान', body: 'जागिर विज्ञापन टाँस्नुहोस् र त्यसका मुख्य शब्दमध्ये कुन तपाईंको रिजुमेमा छन्, कुन छुटेका छन् हेर्नुहोस्।' },
-      { icon: 'mail', title: 'कभर लेटर र LinkedIn', body: 'लेखिसकेको रिजुमेबाट जागिरका लागि कभर लेटर र LinkedIn हेडलाइनको मस्यौदा बनाउनुहोस्।' },
-      { icon: 'globe', title: 'नेपाली र हिन्दी रिजुमे', body: 'रिजुमे अंग्रेजी, नेपाली वा हिन्दीमा लेख्नुहोस्; देवनागरी फन्ट सफासँग छापिन्छ।' },
-      { icon: 'cloud', title: 'सुरुदेखि नै गोप्य', body: 'तपाईंको रिजुमे तपाईंकै ब्राउजरमा रहन्छ। खातामा राख्न चाहनुभयो भने मात्र साइन इन गर्नुहोस्।' },
+      { icon: 'listCheck', title: 'आफैं कारण बताउने समीक्षा', body: 'हरेक जाँचले किन देखियो र कसरी सच्याउने भन्छ। नक्कली “ATS स्कोर” छैन।' },
+      { icon: 'pen', title: 'तथ्य नबनाउने AI', body: 'बुँदा पुनर्लेखन गर्छ र जागिरअनुसार मिलाउँछ। तपाईंले स्वीकृति नदिएसम्म केही बदलिँदैन।' },
+      { icon: 'target', title: 'जागिर विज्ञापनसँग मिलान', body: 'विज्ञापनका मुख्य शब्दमध्ये कुन तपाईंको रिजुमेमा छन् हेर्नुहोस्।' },
+      { icon: 'mail', title: 'कभर लेटर र LinkedIn', body: 'लेखिसकेको रिजुमेबाटै मस्यौदा बनाउनुहोस्।' },
+      { icon: 'globe', title: 'नेपाली र हिन्दी रिजुमे', body: 'देवनागरी फन्ट सफासँग छापिन्छ।' },
+      { icon: 'cloud', title: 'सुरुदेखि नै गोप्य', body: 'साइन इन नगरेसम्म रिजुमे तपाईंकै ब्राउजरमा रहन्छ।' },
     ],
   },
-  proof: {
-    kicker: 'समीक्षा',
-    title: 'प्रुफ पढ्दा छुट्ने कुरा समात्छ',
-    lead: 'जाँचहरू टाइप गर्दै जाँदा तपाईंकै ब्राउजरमा चल्छन्। यो एउटा वास्तविक उदाहरण हो।',
-    beforeLabel: 'तपाईंले लेख्नुभयो',
-    before: BEFORE,
-    findingLabel: 'समीक्षा भन्छ',
-    findingTitle: '“Responsible for” बाट सुरु हुन्छ',
-    afterLabel: 'तपाईं फेरि लेख्नुहुन्छ',
-    after: AFTER,
-    note: 'आफ्नै अङ्कसहित। AI पुनर्लेखनले पनि तपाईंले दिएका तथ्यभन्दा बाहिर जाँदैन।',
-  },
   faq: {
-    kicker: 'प्रश्नहरू',
     title: 'धेरैले सोध्ने प्रश्न',
     items: [
       { q: 'NepAstra CV साँच्चै निःशुल्क हो?', a: 'हो। रिजुमे बनाउन, जाँच्न र PDF, Word वा टेक्स्टमा डाउनलोड गर्न निःशुल्क छ, वाटरमार्क पनि छैन। सबैका लागि निःशुल्क राख्न AI उपकरणमा प्रतिव्यक्ति दैनिक सीमा छ।' },
@@ -258,7 +217,7 @@ export const hi: SiteCopy = {
   hero: {
     title: 'एक ही बार में साफ़-सुथरा, प्रोफ़ेशनल रिज़्यूमे बनाएँ।',
     lead:
-      'आपने जो काम किया, वह लिखें, कच्चे नोट्स भी चलेंगे। NepAstra CV टाइप करते ही उसे A4 पेज पर सजाता है, कमज़ोर बुलेट और छूटी जानकारी बताता है, और ऐसी PDF या Word फ़ाइल देता है जिसे जॉब पोर्टल पढ़ सकें।',
+      'अपने काम के बारे में कच्चे नोट्स लिखें। NepAstra CV उन्हें A4 पेज पर सजाता है, कमज़ोर लाइनें बताता है, और PDF या Word फ़ाइल देता है।',
     cta: 'रिज़्यूमे बनाएँ',
     secondary: 'टेम्पलेट देखें',
     facts: ['मुफ़्त, साइन-अप ज़रूरी नहीं', 'English, नेपाली, हिन्दी', 'PDF और Word'],
@@ -271,18 +230,16 @@ export const hi: SiteCopy = {
     fix: 'काम से शुरू करें: “Built”, “Ran”, “Cut”, “Wrote”।',
   },
   how: {
-    kicker: 'कैसे काम करता है',
-    title: 'तीन कदम में खाली पेज से आवेदन तक',
+    title: 'कैसे काम करता है',
     steps: [
-      { title: 'लिखें', body: 'अनुभव, शिक्षा और कौशल भरें। कच्चे नोट्स भी चलेंगे; टाइप करते ही पेज अपने आप सज जाता है।' },
-      { title: 'रिव्यू के सुझाव ठीक करें', body: 'कमज़ोर बुलेट, छूटी संपर्क जानकारी, तारीख़ की ग़लतियाँ और पेज की लंबाई जाँची जाती है। हर सुझाव बताता है क्यों और कैसे ठीक करें।' },
-      { title: 'डाउनलोड करें और आवेदन भेजें', body: 'चुने जा सकने वाले असली टेक्स्ट वाली PDF, Word फ़ाइल, या ऑनलाइन फ़ॉर्म में चिपकाने के लिए सादा टेक्स्ट लें।' },
+      { title: 'लिखें', body: 'अनुभव, शिक्षा, कौशल। कच्चे नोट्स भी चलेंगे।' },
+      { title: 'रिव्यू के सुझाव ठीक करें', body: 'कमज़ोर बुलेट, छूटी जानकारी, तारीख़ की ग़लतियाँ और पेज की लंबाई, हर एक के समाधान के साथ।' },
+      { title: 'डाउनलोड करें और आवेदन भेजें', body: 'PDF, Word, या ऑनलाइन फ़ॉर्म के लिए सादा टेक्स्ट।' },
     ],
   },
   templates: {
-    kicker: 'टेम्पलेट',
-    title: '12 टेम्पलेट, हर एक किसी ख़ास काम के लिए',
-    lead: 'जॉब पोर्टल के लिए एक कॉलम, ईमेल और प्रिंट के लिए दो कॉलम। हर टेम्पलेट A4 पर ठीक वैसा ही छपता है जैसा स्क्रीन पर दिखता है।',
+    title: '12 मुफ़्त टेम्पलेट',
+    lead: 'जॉब पोर्टल के लिए एक कॉलम, ईमेल और प्रिंट के लिए दो कॉलम।',
     all: 'सभी 12 टेम्पलेट देखें',
     use: '{name} इस्तेमाल करें',
     oneColumn: 'एक कॉलम',
@@ -290,31 +247,17 @@ export const hi: SiteCopy = {
     photo: 'फ़ोटो',
   },
   features: {
-    kicker: 'NepAstra CV क्यों',
-    title: 'जहाँ ज़रूरत है वहाँ मदद, फ़ालतू कुछ नहीं',
+    title: 'इसमें क्या है',
     items: [
-      { icon: 'listCheck', title: 'ख़ुद कारण बताने वाला रिव्यू', body: 'कोई नकली “ATS स्कोर” नहीं। हर जाँच बताती है कि वह क्यों दिखी, कैसे ठीक करें, और कब उसे हटाना ठीक है।' },
-      { icon: 'pen', title: 'तथ्य न गढ़ने वाला AI', body: 'AI से बुलेट दोबारा लिखवाएँ या जॉब विज्ञापन के हिसाब से ढालें। आपके टेक्स्ट में न रहे आँकड़े और दावे चिह्नित होते हैं, और आपकी मंज़ूरी तक कुछ नहीं बदलता।' },
-      { icon: 'target', title: 'जॉब विज्ञापन से मिलान', body: 'जॉब विज्ञापन चिपकाएँ और देखें कि उसके मुख्य शब्दों में से कौन से आपके रिज़्यूमे में हैं और कौन से छूटे हैं।' },
-      { icon: 'mail', title: 'कवर लेटर और LinkedIn', body: 'अपने लिखे रिज़्यूमे से नौकरी के लिए कवर लेटर और LinkedIn हेडलाइन का ड्राफ़्ट बनाएँ।' },
-      { icon: 'globe', title: 'हिन्दी और नेपाली रिज़्यूमे', body: 'रिज़्यूमे अंग्रेज़ी, हिन्दी या नेपाली में लिखें; देवनागरी फ़ॉन्ट साफ़ छपते हैं।' },
-      { icon: 'cloud', title: 'शुरू से ही निजी', body: 'आपका रिज़्यूमे आपके ही ब्राउज़र में रहता है। खाते में सहेजना हो तभी साइन इन करें।' },
+      { icon: 'listCheck', title: 'ख़ुद कारण बताने वाला रिव्यू', body: 'हर जाँच बताती है कि क्यों दिखी और कैसे ठीक करें। कोई नकली “ATS स्कोर” नहीं।' },
+      { icon: 'pen', title: 'तथ्य न गढ़ने वाला AI', body: 'बुलेट दोबारा लिखता है और नौकरी के हिसाब से ढालता है। आपकी मंज़ूरी तक कुछ नहीं बदलता।' },
+      { icon: 'target', title: 'जॉब विज्ञापन से मिलान', body: 'देखें कि विज्ञापन के मुख्य शब्दों में से कौन से आपके रिज़्यूमे में हैं।' },
+      { icon: 'mail', title: 'कवर लेटर और LinkedIn', body: 'आपके लिखे रिज़्यूमे से ही ड्राफ़्ट बनाएँ।' },
+      { icon: 'globe', title: 'हिन्दी और नेपाली रिज़्यूमे', body: 'देवनागरी फ़ॉन्ट साफ़ छपते हैं।' },
+      { icon: 'cloud', title: 'शुरू से ही निजी', body: 'साइन इन न करें तो रिज़्यूमे आपके ही ब्राउज़र में रहता है।' },
     ],
   },
-  proof: {
-    kicker: 'रिव्यू',
-    title: 'वह पकड़ता है जो प्रूफ़रीडिंग में छूट जाता है',
-    lead: 'जाँचें टाइप करते समय आपके ही ब्राउज़र में चलती हैं। यह एक असली उदाहरण है।',
-    beforeLabel: 'आपने लिखा',
-    before: BEFORE,
-    findingLabel: 'रिव्यू कहता है',
-    findingTitle: '“Responsible for” से शुरू होता है',
-    afterLabel: 'आप दोबारा लिखते हैं',
-    after: AFTER,
-    note: 'अपने आँकड़ों के साथ। AI भी आपके दिए तथ्यों से बाहर नहीं जाता।',
-  },
   faq: {
-    kicker: 'सवाल-जवाब',
     title: 'लोग अक्सर पूछते हैं',
     items: [
       { q: 'क्या NepAstra CV सच में मुफ़्त है?', a: 'हाँ। रिज़्यूमे बनाना, जाँचना और PDF, Word या टेक्स्ट में डाउनलोड करना मुफ़्त है, कोई वॉटरमार्क नहीं। सबके लिए मुफ़्त रखने के लिए AI टूल्स पर हर व्यक्ति की रोज़ की सीमा है।' },

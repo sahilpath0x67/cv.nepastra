@@ -113,7 +113,6 @@ export function Landing({ copy, messages, alternates }: { copy: SiteCopy; messag
         {/* ── How it works ── */}
         <section id="how" className="section" aria-labelledby="how-title">
           <div className="container">
-            <p className="kicker">{copy.how.kicker}</p>
             <h2 id="how-title" className="section-h">{copy.how.title}</h2>
             <ol className="steps">
               {copy.how.steps.map((s, i) => (
@@ -132,7 +131,6 @@ export function Landing({ copy, messages, alternates }: { copy: SiteCopy; messag
           <div className="container">
             <div className="section-head-row">
               <div>
-                <p className="kicker">{copy.templates.kicker}</p>
                 <h2 id="tpl-title" className="section-h">{copy.templates.title}</h2>
                 <p className="section-lead">{copy.templates.lead}</p>
               </div>
@@ -144,37 +142,9 @@ export function Landing({ copy, messages, alternates }: { copy: SiteCopy; messag
           </div>
         </section>
 
-        {/* ── Review, before and after ── */}
-        <section className="section" aria-labelledby="proof-title">
-          <div className="container proof">
-            <div className="proof-text">
-              <p className="kicker">{copy.proof.kicker}</p>
-              <h2 id="proof-title" className="section-h">{copy.proof.title}</h2>
-              <p className="section-lead">{copy.proof.lead}</p>
-            </div>
-            <ol className="proof-flow">
-              <li className="proof-step">
-                <p className="proof-label">{copy.proof.beforeLabel}</p>
-                <p className="proof-quote" lang="en"><span className="proof-strike">Responsible for</span> handling customer complaints and refunds</p>
-              </li>
-              <li className="proof-step proof-step-finding">
-                <p className="proof-label">{copy.proof.findingLabel}</p>
-                <p className="proof-finding-title"><Icon name="alert" size={16} />{copy.proof.findingTitle}</p>
-                <p className="proof-finding-body">{copy.finding.why} {copy.finding.fix}</p>
-              </li>
-              <li className="proof-step proof-step-after">
-                <p className="proof-label">{copy.proof.afterLabel}</p>
-                <p className="proof-quote" lang="en">{copy.proof.after}</p>
-                <p className="proof-note">{copy.proof.note}</p>
-              </li>
-            </ol>
-          </div>
-        </section>
-
         {/* ── Features ── */}
         <section className="section section-tint" aria-labelledby="features-title">
           <div className="container">
-            <p className="kicker">{copy.features.kicker}</p>
             <h2 id="features-title" className="section-h">{copy.features.title}</h2>
             <ul className="features">
               {copy.features.items.map(f => (
@@ -192,7 +162,6 @@ export function Landing({ copy, messages, alternates }: { copy: SiteCopy; messag
         <section id="faq" className="section" aria-labelledby="faq-title">
           <div className="container faq-wrap">
             <div>
-              <p className="kicker">{copy.faq.kicker}</p>
               <h2 id="faq-title" className="section-h">{copy.faq.title}</h2>
             </div>
             <div className="faq">

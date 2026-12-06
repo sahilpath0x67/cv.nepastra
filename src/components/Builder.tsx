@@ -43,7 +43,7 @@ import { Resizer } from './ui/Resizer';
 import { reveal } from './ui/reveal';
 import { TabList, tabPanelProps } from './ui/Tabs';
 import { useBackClose } from './ui/useBackClose';
-import { ThemeButton } from './ThemeToggle';
+import { ThemeButton, useTheme } from './ThemeToggle';
 
 type SideTab = 'preview' | 'coach' | 'review' | 'job' | 'letters' | 'saved';
 const JOB_KEY = 'nepastra-cv:job';
@@ -72,6 +72,7 @@ function Builder() {
   const ws = useWorkspace(onStorageError);
   const { doc } = ws;
   const { user, ready: authReady } = useUser();
+  const { theme, toggle: toggleTheme } = useTheme();
 
   const [section, setSectionState] = useState<Section>('profile');
   const [side, setSideState] = useState<SideTab>('preview');
@@ -269,7 +270,14 @@ function Builder() {
   const [saved, setSaved] = useState<SavedResume[]>([]);
   const [savedLoading, setSavedLoading] = useState(false);
   const [savedError, setSavedError] = useState<string | null>(null);
-  const [cloud, setCloud] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  const [cloud, setCloudState] = useState<'idle' | 'syncing' | 'synced' | 'error'>('idle');
+  // Set only on a real change, so typing doesn't queue an update per keystroke (see useWorkspace).
+  const cloudRef = useRef(cloud);
+  const setCloud = useCallback((next: typeof cloud) => {
+    if (cloudRef.current === next) return;
+    cloudRef.current = next;
+    setCloudState(next);
+  }, []);
   const [savingNow, setSavingNow] = useState(false);
   const isLinked = !!user && saved.some(s => s.id === doc.id);
 
@@ -306,7 +314,7 @@ function Builder() {
       }
     }, 2500);
     return () => clearTimeout(timer);
-  }, [doc, ws.letter, user, isLinked]);
+  }, [doc, ws.letter, user, isLinked, setCloud]);
 
   const saveToAccount = async () => {
     if (!user) return;
@@ -620,7 +628,6 @@ function Builder() {
     { id: 'saved', label: t('views.saved'), short: t('views.saved'), icon: 'folder' },
   ];
   const currentLocale = LOCALES.find(l => l.id === locale) ?? LOCALES[0];
-  const resumeLangName = LOCALES.find(l => l.id === (doc.design.lang ?? 'en'))?.native ?? 'English';
   /** On phones, these live behind "More" in the bottom bar. */
   const MORE_TABS: SideTab[] = ['job', 'letters', 'saved'];
   const reviewBadge = !blank && mustFix + worth > 0
@@ -699,7 +706,8 @@ function Builder() {
           ))}
         </Menu>
 
-        <ThemeButton label={t('top.darkTheme')} />
+        {/* Wide screens only; narrower ones have Dark theme in the ⋯ menu instead. */}
+        <ThemeButton label={t('top.darkTheme')} className="btn btn-ghost btn-icon hide-md" />
 
         <button type="button" className="btn btn-ghost btn-icon hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
           <Icon name="undo" />
@@ -747,10 +755,25 @@ function Builder() {
           <MenuItem icon="fileText" onSelect={() => { setMenu(null); ws.replace(sampleDoc()); toast(t('toast.exampleLoaded'), { action: { label: t('common.undo'), run: ws.undo } }); }}>{t('menu.example')}</MenuItem>
           <MenuItem icon="upload" onSelect={() => { setMenu(null); importRef.current?.click(); }}>{t('menu.import')}</MenuItem>
           <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>{t('menu.saved')}</MenuItem>
-          <div className="menu-sep" />
-          <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
-          <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
-          <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
+          {/* These have their own top-bar buttons on wide screens, so the menu lists them only where those buttons are hidden
+              (Undo and Dark theme below 980px, the layout options below 1180px; see .only-md and .only-lg). */}
+          <div className="menu-sep only-lg" />
+          <MenuItem className="only-md" icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
+          <MenuItem
+            className="only-md"
+            icon="moon"
+            checked={theme === 'dark'}
+            onSelect={() => {
+              setMenu(null);
+              // After the menu has closed, so it isn't in the transition; the new theme spreads from the ⋯ button.
+              const r = moreBtn.current?.getBoundingClientRect();
+              requestAnimationFrame(() => toggleTheme(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined));
+            }}
+          >
+            {t('top.darkTheme')}
+          </MenuItem>
+          <MenuItem className="only-lg" icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
+          <MenuItem className="only-lg hide-sm" icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
           <div className="menu-sep" />
           {/* A guest who signs out can't get back in, so guests get the way to keep their resumes instead. */}
           {user && !isGuest
@@ -774,7 +797,6 @@ function Builder() {
           sections={sections}
           next={actions[0]}
           onCoachGo={coachGo}
-          onOpenCoach={() => showSide('coach')}
           onTemplates={openTemplates}
         />
 
@@ -815,7 +837,8 @@ function Builder() {
                 <Icon name="layout" size={14} />
                 <span>{t('preview.template')}<span className="tpl-name">: {templateName}</span></span>
               </button>
-              <div className="segmented" role="group" aria-label={t('preview.zoom')}>
+              {/* Phones always fit the page to the screen width (pinch to zoom), so no zoom buttons there. */}
+              <div className="segmented hide-sm" role="group" aria-label={t('preview.zoom')}>
                 <button type="button" aria-pressed={zoom === 'width'} onClick={() => setZoom('width')} title={t('preview.widthTitle')}>{t('preview.width')}</button>
                 <button type="button" aria-pressed={zoom === 'page'} onClick={() => setZoom('page')} title={t('preview.pageTitle')}>{t('preview.page')}</button>
                 <button type="button" aria-pressed={zoom === 'actual'} onClick={() => setZoom('actual')} title={t('preview.actualTitle')}>{t('preview.actual')}</button>
@@ -827,19 +850,17 @@ function Builder() {
             {side === 'preview' && showExample && (
               <div className="preview-note" role="note">
                 <Icon name="info" size={18} className="preview-note-icon" />
-                <p className="preview-note-body">
-                  <span className="preview-note-title">{t('preview.exampleTitle')}.</span>{' '}
-                  {t('preview.exampleBody', { name: templateName })}
-                </p>
-                <div className="preview-note-actions">
-                  {phone && <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>}
-                  <button type="button" className="btn btn-sm" onClick={openTemplates}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
-                </div>
+                <p className="preview-note-body"><span className="preview-note-title">{t('preview.exampleTitle')}.</span></p>
+                {phone && (
+                  <div className="preview-note-actions">
+                    <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>
+                  </div>
+                )}
               </div>
             )}
             {side === 'preview' && (
               <div className="preview-stage">
-                <Preview doc={showExample ? exampleDoc : doc} zoom={zoom} example={showExample} onEdit={showExample ? undefined : editFromPreview} />
+                <Preview doc={showExample ? exampleDoc : doc} zoom={phone ? 'width' : zoom} example={showExample} onEdit={showExample ? undefined : editFromPreview} />
               </div>
             )}
             {side === 'coach' && (
@@ -848,8 +869,6 @@ function Builder() {
                 status={coach}
                 actions={actions}
                 progress={progress}
-                sections={sections}
-                counts={counts}
                 mustFix={mustFix}
                 improve={worth}
                 fit={fit}
@@ -865,7 +884,6 @@ function Builder() {
               <ReviewPanel
                 findings={findings}
                 dismissed={dismissed}
-                pages={pages}
                 aiBusy={aiBusy}
                 canPolish={canPolish}
                 onGo={goToFinding}
@@ -892,7 +910,6 @@ function Builder() {
                 onLetter={ws.setLetter}
                 letterFlags={letterFlags}
                 hasJob={job.description.trim().length > 80}
-                company={job.company}
                 aiBusy={aiBusy}
                 onWriteLetter={runLetter}
                 onDownloadLetter={() => downloadLetterDocx(doc, ws.letter).catch(() => toast(t('common.wordFailed'), { tone: 'error' }))}
@@ -908,7 +925,6 @@ function Builder() {
                 onGoToJob={() => setSide('job')}
                 tab={lettersTab}
                 onTab={setLettersTab}
-                resumeLang={resumeLangName}
               />
             )}
             {side === 'saved' && (

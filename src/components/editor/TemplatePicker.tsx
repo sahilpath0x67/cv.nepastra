@@ -81,7 +81,6 @@ export function TemplateDialog({ doc, onPick, onCheckpoint, onClose }: {
     <Dialog
       wide
       title={t('design.pickerTitle')}
-      subtitle={t('design.pickerSub')}
       onClose={onClose}
       footer={(
         <>
@@ -99,7 +98,6 @@ export function TemplateDialog({ doc, onPick, onCheckpoint, onClose }: {
         ))}
       </div>
       <TemplateGallery doc={doc} onPick={pick} filter={filter} />
-      <p className="field-help template-note">{t('design.columnsNote')}</p>
     </Dialog>
   );
 }

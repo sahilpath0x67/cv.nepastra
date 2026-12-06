@@ -11,7 +11,7 @@ const compat = new FlatCompat({
 
 const config = [
   // `next lint` skipped these on its own; the ESLint CLI needs them listed.
-  { ignores: [".next/**", "out/**", "build/**", "next-env.d.ts"] },
+  { ignores: [".next/**", "out/**", "build/**", "next-env.d.ts", ".claude/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     // Images here are user-uploaded data URLs; next/image adds nothing.

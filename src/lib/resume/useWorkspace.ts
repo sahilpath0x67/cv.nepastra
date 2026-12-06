@@ -42,6 +42,17 @@ export function useWorkspace(onStorageError: (message: string) => void) {
   const undoRef = useRef<ResumeDoc[]>([]);
   const [undoCount, setUndoCount] = useState(0);
   const [localState, setLocalState] = useState<SaveState>('saved');
+  /*
+   * Set only on a real change. Re-setting "pending" on every keystroke queued an
+   * update per key; with very fast input (autofill, test robots) React 19 counts
+   * those as a runaway chain and throws error #185, dropping that keystroke.
+   */
+  const localRef = useRef<SaveState>('saved');
+  const setLocal = useCallback((next: SaveState) => {
+    if (localRef.current === next) return;
+    localRef.current = next;
+    setLocalState(next);
+  }, []);
   const docRef = useRef(doc);
   docRef.current = doc;
 
@@ -56,18 +67,18 @@ export function useWorkspace(onStorageError: (message: string) => void) {
   // Persist (debounced). Photos can push past the storage quota, so report that clearly.
   useEffect(() => {
     if (!ready) return;
-    setLocalState('pending');
+    setLocal('pending');
     const t = setTimeout(() => {
       try {
         localStorage.setItem(KEY, JSON.stringify({ doc, letter }));
-        setLocalState('saved');
+        setLocal('saved');
       } catch {
-        setLocalState('error');
+        setLocal('error');
         onStorageError('This browser ran out of storage for your resume. Remove the photo or download a backup.');
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [doc, letter, ready, onStorageError]);
+  }, [doc, letter, ready, onStorageError, setLocal]);
 
   const commit = useCallback((next: ResumeDoc) => setDoc({ ...next, updatedAt: Date.now() }), []);
 

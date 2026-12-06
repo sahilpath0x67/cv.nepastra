@@ -554,7 +554,6 @@ function AuthForm() {
               {busy === 'guest' ? <span className="spinner" /> : <Icon name="user" size={16} />}
               {t('auth.guest')}
             </button>
-            <p>{t('auth.guestHint')}</p>
           </div>
         )}
 

@@ -150,8 +150,6 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
 
   return (
     <>
-      <p className="panel-lead">{t('linkedin.lead')}</p>
-
       <div className="card stack">
         <TextField
           label={t('linkedin.note')}
@@ -159,10 +157,9 @@ export function LinkedInDrafts({ state, resumeSource, aiBusy, error, onNote, onE
           value={note}
           onChange={onNote}
           placeholder={t('linkedin.notePlaceholder')}
-          help={noteTooLong ? <span style={{ color: 'var(--danger)' }}>{t('linkedin.noteTooLong', { max: NOTE_MAX })}</span> : t('linkedin.noteHelp')}
+          help={noteTooLong ? <span style={{ color: 'var(--danger)' }}>{t('linkedin.noteTooLong', { max: NOTE_MAX })}</span> : undefined}
         />
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {has && <span className="field-help">{t('linkedin.replaceHint')}</span>}
           <span className="spacer" />
           <button type="button" className="btn btn-primary" onClick={() => onWrite()} disabled={!!aiBusy || noteTooLong}>
             {writingAll ? <span className="spinner" /> : <Icon name="pen" />}

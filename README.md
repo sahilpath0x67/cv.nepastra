@@ -119,7 +119,7 @@ Everything except the AI tools works without an API key.
 | Variable | Required | Notes |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | for AI features | https://aistudio.google.com/apikey. Everything else works without it. |
-| `GEMINI_MODELS` | no | Comma-separated model list, tried in order on quota/availability errors. The built-in fallbacks are always added after it: `gemini-2.5-flash`, `gemini-flash-latest`, `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`. The older single-model `GEMINI_MODEL` is still read if `GEMINI_MODELS` isn't set. |
+| `GEMINI_MODELS` | no | Comma-separated model list, tried in order on quota/availability errors. The built-in fallbacks are always added after it: `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-flash-lite-latest`. The older single-model `GEMINI_MODEL` is still read if `GEMINI_MODELS` isn't set. |
 | `AI_DAILY_LIMIT` | no | AI requests per IP per day (default 40). Also capped at 6 per minute. |
 | `NEXT_PUBLIC_URL` | no | Canonical site URL for metadata, sitemap, robots. |
 | `NEXT_PUBLIC_GA_ID` | no | Google Analytics 4 measurement ID (`G-…`). Empty: no analytics. |
