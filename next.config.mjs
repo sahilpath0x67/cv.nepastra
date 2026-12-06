@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const FIREBASE_AUTH_HOST = `${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'resume-ananta'}.firebaseapp.com`;
+const FIREBASE_AUTH_HOST = `${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'nepastra-d76ec'}.firebaseapp.com`;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
@@ -14,7 +14,7 @@ const nextConfig = {
   async rewrites() {
     return [
       // Firebase's sign-in handler, served from this domain. Lets the Google sign-in screen name
-      // cv.nepastra.com instead of resume-ananta.firebaseapp.com, and keeps redirect sign-in
+      // cv.nepastra.com instead of nepastra-d76ec.firebaseapp.com, and keeps redirect sign-in
       // working in browsers that block third-party storage. Used only when the auth domain is set to
       // this site (see src/lib/firebase.ts); harmless otherwise.
       { source: '/__/auth/:path*', destination: `https://${FIREBASE_AUTH_HOST}/__/auth/:path*` },
