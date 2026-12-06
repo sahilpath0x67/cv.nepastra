@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ThemeButton } from '@/components/ThemeToggle';
 import { BrandMark, Icon } from '@/components/ui/Icon';
 import type { LocaleId } from '@/lib/i18n/core';
 import { LOCALES } from '@/lib/i18n/locales';
@@ -44,6 +45,7 @@ export function SiteHeader({ copy, alternates }: { copy: SiteCopy; alternates: A
           <a href={anchor('faq')}>{nav.faq}</a>
         </nav>
         <div className="site-actions">
+          <ThemeButton label={nav.theme} className="btn btn-ghost btn-icon site-theme" />
           <Link href="/auth?next=/builder" className="site-signin">{nav.signIn}</Link>
           <DraftCta href={builderHref(copy.lang)} label={nav.cta} continueLabel={nav.continue} className="btn btn-primary site-cta" />
           {/* No-JS disclosure for phones. */}
@@ -54,6 +56,7 @@ export function SiteHeader({ copy, alternates }: { copy: SiteCopy; alternates: A
               <a href={anchor('how')}>{nav.how}</a>
               <a href={anchor('faq')}>{nav.faq}</a>
               <Link href="/auth?next=/builder">{nav.signIn}</Link>
+              <ThemeButton label={nav.theme} withLabel className="site-menu-theme" />
               <LanguageLinks current={copy.lang} alternates={alternates} />
             </div>
           </details>

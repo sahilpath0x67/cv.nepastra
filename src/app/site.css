@@ -34,6 +34,7 @@
 }
 @media (hover: hover) { .site-nav a:hover, .site-signin:hover { color: var(--text); background: var(--hover); } }
 .site-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.site-actions .site-theme { color: var(--text-2); }
 .site-cta { height: 40px; }
 
 .site-menu { display: none; position: relative; }
@@ -50,6 +51,11 @@
 }
 .site-menu-panel > a { padding: 12px; border-radius: var(--radius); color: var(--text); text-decoration: none; font-weight: 550; }
 .site-menu-panel > a:hover { background: var(--hover); }
+.site-menu-theme {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 0; border-radius: var(--radius);
+  background: transparent; color: var(--text); font-weight: 550; text-align: left;
+}
+.site-menu-theme:hover { background: var(--hover); }
 .site-menu-panel .lang-links { margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid var(--border); flex-direction: row; gap: 4px; }
 .site-menu-panel .lang-links a { padding: 8px; }
 
@@ -248,6 +254,8 @@
 .auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); background: var(--surface); }
 .auth-main { display: flex; flex-direction: column; min-height: 100dvh; padding: 24px 40px; }
 .auth-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.auth-top-actions { display: flex; align-items: center; gap: 4px; }
+.auth-top-actions .btn-ghost { color: var(--text-2); }
 .auth-skip {
   display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; margin-right: -12px; border-radius: var(--radius);
   color: var(--text-2); font-size: 14px; font-weight: 550; text-decoration: none; transition: color var(--dur), background var(--dur);
@@ -305,6 +313,8 @@
 @media (max-width: 960px) {
   .container { padding: 0 24px; }
   .site-nav { display: none; }
+  .site-menu { display: block; }
+  .site-header-row { gap: 16px; }
   .hero { padding: 48px 0 64px; }
   .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
   .hero-desk { height: 520px; max-width: 600px; margin: 0 auto; }
@@ -324,8 +334,7 @@
 @media (max-width: 640px) {
   .container { padding: 0 16px; }
   .site-header-row { gap: 12px; height: 60px; }
-  .site-signin { display: none; }
-  .site-menu { display: block; }
+  .site-signin, .site-actions .site-theme { display: none; }
   .site-cta { height: 40px; padding: 0 14px; font-size: 14px; }
   .site .brand-name { font-size: 15px; }
   .hero { padding: 32px 0 48px; }

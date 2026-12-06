@@ -19,6 +19,7 @@ import { useT } from '@/lib/i18n/I18nProvider';
 import { sampleFor } from '@/lib/site/samples';
 import { Sheet } from '@/components/site/Sheet';
 import { BrandMark, Icon } from '@/components/ui/Icon';
+import { ThemeButton } from '@/components/ThemeToggle';
 
 type Mode = 'signin' | 'signup' | 'reset';
 
@@ -318,9 +319,12 @@ export function AuthScreen() {
             <BrandMark size={28} />
             <span className="brand-name">NepAstra<span className="brand-sub"> CV</span></span>
           </Link>
-          <Link href="/builder" className="auth-skip">
-            {t('auth.withoutAccount')}<Icon name="arrowRight" size={16} />
-          </Link>
+          <div className="auth-top-actions">
+            <ThemeButton label={t('top.darkTheme')} />
+            <Link href="/builder" className="auth-skip">
+              {t('auth.withoutAccount')}<Icon name="arrowRight" size={16} />
+            </Link>
+          </div>
         </header>
         <main className="auth-center">
           <Suspense fallback={<div className="auth-card" />}>

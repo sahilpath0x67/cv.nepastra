@@ -94,7 +94,8 @@ export function Preview({ doc, zoom, onLayout, example = false, onEdit }: {
             data-editable={onEdit ? '' : undefined}
             onClick={onEdit ? onClick : undefined}
           >
-            <ResumeDocument doc={doc} ghost={!example} editable={!!onEdit} />
+            {/* Decorative tags: the page's own heading is the builder's; the printed copy (print-root) keeps real headings. */}
+            <ResumeDocument doc={doc} ghost={!example} editable={!!onEdit} decorative />
             {breaks.map((y, i) => (
               <div key={i} className="page-break" style={{ top: y }} aria-hidden="true">
                 <span>{t('preview.pageN', { n: i + 2 })}</span>
@@ -127,7 +128,7 @@ export function PageMinis({ doc, pages, width = 92 }: { doc: ResumeDoc; pages: n
             <div className="page-mini" style={{ width, height: PAGE_H * scale }}>
               <div style={{ position: 'absolute', left: 0, top: top * scale, width, height: flow * scale, overflow: 'hidden' }}>
                 <div style={{ width: PAGE_W, transform: `scale(${scale}) translateY(${-start}px)`, transformOrigin: 'top left', pointerEvents: 'none' }}>
-                  <ResumeDocument doc={doc} />
+                  <ResumeDocument doc={doc} decorative />
                 </div>
               </div>
             </div>
@@ -154,7 +155,7 @@ export function Thumbnail({ doc }: { doc: ResumeDoc }) {
   return (
     <div ref={ref} className="template-thumb" aria-hidden="true" style={{ pointerEvents: 'none' }}>
       <div style={{ width: PAGE_W, transform: `scale(${width / PAGE_W})`, transformOrigin: 'top left' }}>
-        <ResumeDocument doc={doc} />
+        <ResumeDocument doc={doc} decorative />
       </div>
     </div>
   );

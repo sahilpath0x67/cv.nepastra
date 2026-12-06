@@ -320,18 +320,32 @@ a.btn { text-decoration: none; }
   display: grid; grid-template-rows: var(--topbar-h) minmax(0, 1fr); overflow: hidden;
 }
 
-/* Top bar: identity on the left, views in the middle, output on the right. */
+/* Top bar: three groups on a grid whose middle track is truly centred. The side tracks never shrink
+   below their content; the breakpoints below hide secondary controls before anything can collide. */
 .topbar {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
+  display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  align-items: center; column-gap: 16px; min-width: 0;
   padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--border); background: var(--surface);
 }
+.topbar-start, .topbar-end, .topbar-tools { display: flex; align-items: center; min-width: 0; }
+.topbar-start { gap: 12px; }
+.topbar-end { justify-content: flex-end; gap: 8px; }
+.topbar-tools { gap: 2px; }
+.topbar .btn { height: 36px; }
+.topbar .btn-ghost { color: var(--text-2); }
+.doc-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* Theme toggle: the icon follows <html data-theme>, set before first paint. */
+.theme-icon-sun { display: none; }
+:root[data-theme='dark'] .theme-icon-sun { display: inline; }
+:root[data-theme='dark'] .theme-icon-moon { display: none; }
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); flex-shrink: 0; border-radius: var(--radius-s); }
 .brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
 /* Wordmark as in the NepAstra logo: one solid, bold word; the product name follows, quieter. */
 .brand-name { font-weight: 700; font-size: 16px; letter-spacing: -0.02em; color: var(--text); }
 .brand-sub { font-weight: 450; color: var(--text-3); margin-left: 1px; }
-.topbar-divider { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; margin: 0 4px; }
+.topbar-divider { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
 
 .doc-title {
   min-width: 60px; max-width: 240px; height: 32px; padding: 0 8px;
@@ -354,9 +368,9 @@ a.btn { text-decoration: none; }
 }
 
 /* Views: the one place to switch what the right-hand side shows. */
-.topnav { flex: 1; min-width: 0; display: flex; justify-content: center; align-self: stretch; }
-.topnav .tabs { border-bottom: 0; padding: 0 4px; max-width: 100%; }
-.topnav .tab { height: 100%; padding: 0 12px; gap: 8px; font-size: 13.5px; }
+.topnav { min-width: 0; display: flex; justify-content: center; align-self: stretch; }
+.topnav .tabs { border-bottom: 0; padding: 0; gap: 4px; max-width: 100%; height: 100%; }
+.topnav .tab { height: 100%; padding: 0 12px; gap: 8px; font-size: 14px; }
 .topnav-icon { color: var(--text-3); flex-shrink: 0; }
 .tab[aria-selected='true'] .topnav-icon { color: var(--primary-text); }
 .topnav-short { display: none; }
@@ -384,7 +398,7 @@ a.btn { text-decoration: none; }
 .tabs[data-fade-start='true'][data-fade-end='true'] { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 
 /* Sign-in shortcut in the top bar (signed out, wider screens). */
-.topbar-signin { color: var(--text); }
+.topbar .topbar-signin { color: var(--text); }
 
 /* Workspace: section rail | editor | divider | desk with the page. */
 .workspace {
@@ -446,7 +460,7 @@ body.is-resizing, body.is-resizing * { cursor: col-resize !important; user-selec
 }
 
 /* Language picker in the top bar: name on wider screens, a two-letter code on phones. */
-.lang-btn { gap: 6px; flex-shrink: 0; color: var(--text-2); }
+.lang-btn { gap: 6px; flex-shrink: 0; padding: 0 10px; }
 .lang-caret { color: var(--text-3); margin-left: -2px; }
 .lang-code { display: none; font-size: 12.5px; font-weight: 650; }
 
@@ -976,11 +990,14 @@ li[data-done='true'] .check-label { color: var(--text-2); }
 /* ── Responsive ───────────────────────────────────────────────────────────── */
 
 /* Narrower desktops: short view names first, then no save text. */
-@media (max-width: 1560px) {
+@media (max-width: 1760px) {
   .topnav-long { display: none; }
   .topnav-icon { display: none; }
   .topnav-short { display: inline; }
-  .topnav .tab { padding: 0 10px; }
+}
+@media (max-width: 1560px) {
+  .lang-name, .lang-caret { display: none; }
+  .lang-code { display: inline; }
 }
 @media (max-width: 1700px) {
   .preview-hint { display: none; }
@@ -988,7 +1005,11 @@ li[data-done='true'] .check-label { color: var(--text-2); }
 @media (max-width: 1360px) {
   .save-text { display: none; }
   .doc-title { max-width: 180px; }
+  .topbar { column-gap: 12px; }
+  .topnav .tab { padding: 0 10px; }
 }
+@media (max-width: 1180px) { .hide-lg { display: none !important; } }
+@media (max-width: 1100px) { .hide-xl { display: none !important; } }
 
 /* Laptops and tablets in landscape: the rail shrinks to icons with labels below. */
 @media (max-width: 1180px) {
@@ -1012,6 +1033,12 @@ li[data-done='true'] .check-label { color: var(--text-2); }
 
 @media (max-width: 980px) {
   .hide-md { display: none !important; }
+  /* Tablets in landscape: Export becomes an icon and the tabs tighten, so all six views fit. */
+  .topbar { column-gap: 8px; }
+  .topnav .tab { padding: 0 8px; }
+  .topbar .export-label { display: none; }
+  .topbar .topbar-export { width: 40px; padding: 0; }
+  .doc-title { max-width: 150px; }
   .preview-bar .segmented button { padding: 0 8px; }
 }
 
@@ -1024,14 +1051,21 @@ li[data-done='true'] .check-label { color: var(--text-2); }
       minmax(0, 1fr)
       calc(var(--mobile-nav-h) + env(safe-area-inset-bottom));
   }
-  .topbar { padding-top: env(safe-area-inset-top); gap: 4px; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px;
+    padding-top: env(safe-area-inset-top); padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .topbar-start { gap: 8px; }
+  .topbar-end { gap: 4px; }
+  .topbar .btn { height: 40px; min-height: 40px; }
+  .topbar .btn-icon { width: 40px; min-width: 40px; }
+  .topbar-export { width: 44px; padding: 0; }
+  .doc-meta { flex: 1; }
   .topnav { display: none; }
   .hide-sm { display: none !important; }
   .doc-title { max-width: none; flex: 1; }
   .topbar .brand-name { display: none; }
-  .lang-btn { padding: 0 8px; gap: 4px; }
-  .lang-name, .lang-caret { display: none; }
-  .lang-code { display: inline; }
+  .lang-btn { padding: 0 10px; gap: 6px; }
 
   .workspace, .workspace[data-pane] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .workspace > .rail, .workspace > .editor, .workspace > .side { grid-column: 1; grid-row: auto; }

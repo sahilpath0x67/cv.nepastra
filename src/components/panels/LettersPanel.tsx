@@ -40,6 +40,8 @@ export function LettersPanel({
   resumeLang: string;
 }) {
   const t = useT();
+  /** Writing by hand, without the AI: shows the editor before there's any text. */
+  const [manual, setManual] = useState(false);
   const [tone, setTone] = useState<LetterTone>('direct');
   const toast = useToast();
   const slop = useMemo(() => findSlop(letter).filter(h => h.kind !== 'weak'), [letter]);
@@ -86,6 +88,9 @@ export function LettersPanel({
               {TONES.map(id => <button key={id} type="button" aria-pressed={tone === id} onClick={() => setTone(id)}>{t(`letters.tones.${id}`)}</button>)}
             </div>
             <span className="spacer" />
+            {!letter.trim() && !manual && (
+              <button type="button" className="btn btn-ghost" onClick={() => setManual(true)}>{t('letters.writeOwn')}</button>
+            )}
             <button type="button" className="btn btn-primary" onClick={() => onWriteLetter(tone)} disabled={!!aiBusy}>
               {aiBusy === 'letter' ? <span className="spinner" /> : <Icon name="pen" />}
               {t(letter.trim() ? 'letters.writeAgain' : 'letters.write')}
@@ -96,7 +101,7 @@ export function LettersPanel({
             <div className="flag" key={f}><Icon name="alert" size={16} style={{ flexShrink: 0, marginTop: 1 }} />{f}</div>
           ))}
 
-          {letter.trim() || aiBusy === 'letter' ? (
+          {letter.trim() || manual || aiBusy === 'letter' ? (
             <>
               <textarea
                 className="textarea letter-edit"

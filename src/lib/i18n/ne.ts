@@ -681,6 +681,7 @@ export const ne: Messages = {
   },
 
   letters: {
+    writeOwn: 'आफैं लेख्नुहोस्',
     title: 'पत्र',
     type: 'पत्रको प्रकार',
     cover: 'कभर लेटर',
