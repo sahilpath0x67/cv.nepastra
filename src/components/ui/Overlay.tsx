@@ -47,8 +47,9 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return;
-    const first = ref.current?.querySelector<HTMLElement>('[role^="menuitem"]');
-    first?.focus();
+    // Items can be hidden at some widths (see .only-md in globals.css): only visible ones take focus.
+    const visibleItems = () => [...(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])].filter(el => el.getClientRects().length > 0);
+    visibleItems()[0]?.focus();
     const onDown = (e: PointerEvent) => {
       const t = e.target as Node;
       if (!ref.current?.contains(t) && !anchor.current?.contains(t)) onClose();
@@ -62,7 +63,7 @@ export function Menu({
       if (e.key === 'Tab') onClose();
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)') ?? [])];
+        const items = visibleItems();
         const i = items.indexOf(document.activeElement as HTMLElement);
         items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
       }
@@ -84,7 +85,9 @@ export function Menu({
   );
 }
 
-export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lang, checked, radio }: {
+export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lang, checked, radio, className }: {
+  /** Extra classes, e.g. .only-md to show an item only where the top bar has no button for it. */
+  className?: string;
   /** Language of the label, when it differs from the interface (the language picker). */
   lang?: string;
   /** Set for options that are on or off, so screen readers announce the state. */
@@ -103,7 +106,7 @@ export function MenuItem({ icon, children, hint, onSelect, disabled, danger, lan
       type="button"
       role={checked === undefined ? 'menuitem' : radio ? 'menuitemradio' : 'menuitemcheckbox'}
       aria-checked={checked}
-      className="menu-item"
+      className={className ? `menu-item ${className}` : 'menu-item'}
       onClick={onSelect}
       disabled={disabled}
       lang={lang}

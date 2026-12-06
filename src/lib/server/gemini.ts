@@ -7,7 +7,12 @@ import 'server-only';
 
 const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-const DEFAULT_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+/*
+ * Best first, then faster fallbacks. Checked December 2026: the 2.5 models return
+ * 404 for newer API keys, and gemini-flash-latest / 3.7 / 3.8 Flash often ran past
+ * the timeout, which made every request wait 45s before falling back.
+ */
+const DEFAULT_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
 
 function models(): string[] {
   const configured = (process.env.GEMINI_MODELS || process.env.GEMINI_MODEL || '')

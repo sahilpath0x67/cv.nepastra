@@ -12,14 +12,13 @@ import { LinkedInDrafts, type DraftTarget } from './LinkedInDrafts';
 const TONES: LetterTone[] = ['direct', 'warm', 'brief'];
 
 export function LettersPanel({
-  letter, onLetter, letterFlags, hasJob, company, aiBusy, onWriteLetter, onDownloadLetter, onPrintLetter,
-  linkedin, linkedinError, resumeSource, onLinkedInNote, onEditDraft, onResetDraft, onWriteLinkedIn, onDismissLinkedInError, onGoToJob, tab, onTab, resumeLang,
+  letter, onLetter, letterFlags, hasJob, aiBusy, onWriteLetter, onDownloadLetter, onPrintLetter,
+  linkedin, linkedinError, resumeSource, onLinkedInNote, onEditDraft, onResetDraft, onWriteLinkedIn, onDismissLinkedInError, onGoToJob, tab, onTab,
 }: {
   letter: string;
   onLetter: (text: string) => void;
   letterFlags: string[];
   hasJob: boolean;
-  company: string;
   aiBusy: string | null;
   onWriteLetter: (tone: LetterTone) => void;
   onDownloadLetter: () => void;
@@ -36,8 +35,6 @@ export function LettersPanel({
   /** Kept by the parent so the LinkedIn view stays open when you switch views and come back. */
   tab: 'letter' | 'linkedin';
   onTab: (tab: 'letter' | 'linkedin') => void;
-  /** Name of the resume's language, which AI drafts are written in. */
-  resumeLang: string;
 }) {
   const t = useT();
   /** Writing by hand, without the AI: shows the editor before there's any text. */
@@ -58,7 +55,7 @@ export function LettersPanel({
 
   return (
     <div className="panel">
-      <div className="row" style={{ marginBottom: 6, flexWrap: 'wrap' }}>
+      <div className="row" style={{ marginBottom: 16, flexWrap: 'wrap' }}>
         <h1 className="panel-title">{t('letters.title')}</h1>
         <span className="spacer" />
         <div className="segmented" role="group" aria-label={t('letters.type')}>
@@ -66,13 +63,9 @@ export function LettersPanel({
           <button type="button" aria-pressed={tab === 'linkedin'} onClick={() => onTab('linkedin')}>{t('letters.linkedin')}</button>
         </div>
       </div>
-      {/* AI follows the resume's language, never the interface language, so the checks for invented facts see the same text the user wrote. */}
-      <p className="field-help" style={{ marginBottom: 14 }}>{t('letters.aiLanguage', { lang: resumeLang })}</p>
 
       {tab === 'letter' ? (
         <>
-          <p className="panel-lead">{hasJob && company.trim() ? t('letters.leadCompany', { company: company.trim() }) : t('letters.lead')}</p>
-
           {!hasJob && (
             <div className="notice" style={{ marginBottom: 12 }}>
               <Icon name="info" size={16} style={{ flexShrink: 0, marginTop: 2 }} />

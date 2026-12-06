@@ -59,10 +59,9 @@ function FindingRow({ f, isDismissed, onGo, onToggle }: {
   );
 }
 
-export function ReviewPanel({ findings, dismissed, pages, aiBusy, canPolish, onGo, onDismiss, onRestore, onRestoreAll, onPolish }: {
+export function ReviewPanel({ findings, dismissed, aiBusy, canPolish, onGo, onDismiss, onRestore, onRestoreAll, onPolish }: {
   findings: Finding[];
   dismissed: Set<string>;
-  pages: number;
   aiBusy: string | null;
   canPolish: boolean;
   onGo: (f: Finding) => void;
@@ -75,19 +74,11 @@ export function ReviewPanel({ findings, dismissed, pages, aiBusy, canPolish, onG
   const [showDismissed, setShowDismissed] = useState(false);
   const active = findings.filter(f => !dismissed.has(f.id));
   const hidden = findings.filter(f => dismissed.has(f.id));
-  const fix = active.filter(f => f.severity === 'fix').length;
-  const improve = active.filter(f => f.severity === 'improve').length;
 
   return (
     <div className="panel">
-      <h1 className="panel-title">{t('review.title')}</h1>
-      <p className="panel-lead">{t('review.lead')}</p>
-
-      <div className="summary-strip">
-        <div className="stat"><div className="stat-num sev-fix">{t.num(fix)}</div><div className="stat-label">{t('review.mustFix')}</div></div>
-        <div className="stat"><div className="stat-num sev-improve">{t.num(improve)}</div><div className="stat-label">{t('review.worth')}</div></div>
-        <div className="stat"><div className="stat-num">{t.num(pages)}</div><div className="stat-label">{t.n('review.page', pages)}</div></div>
-      </div>
+      {/* Each group heading carries its own count, so there's no summary row. */}
+      <h1 className="panel-title" style={{ marginBottom: 16 }}>{t('review.title')}</h1>
 
       {active.length === 0 ? (
         <div className="card">
