@@ -5,6 +5,7 @@ import { signOut } from 'firebase/auth';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { postAI } from '@/lib/ai/client';
+import { track } from '@/lib/analytics';
 import type { CoverLetterResult, LetterTone, LinkedInResult, PolishScope, RewriteResult } from '@/lib/ai/contract';
 import type { Design } from '@/lib/resume/types';
 import { buildChanges, type Change } from '@/lib/ai/proposals';
@@ -14,11 +15,11 @@ import { downloadDocx, downloadLetterDocx } from '@/lib/export/docx';
 import { downloadBackup, fileBase, readBackup, saveBlob, toPlainText } from '@/lib/export/files';
 import { auth } from '@/lib/firebase';
 import { useI18n } from '@/lib/i18n/I18nProvider';
-import { LOCALES } from '@/lib/i18n/locales';
+import { isLocale, LOCALES } from '@/lib/i18n/locales';
 import { errorText, issueTexts } from '@/lib/i18n/text';
 import { coachActions, coachStatus, PATH_IDS, type CoachGo, type PathId } from '@/lib/resume/coach';
 import { matchJob } from '@/lib/resume/match';
-import { emptyDoc, forAI, isBlank, lines, matchableText, sampleDoc, uid } from '@/lib/resume/model';
+import { emptyDoc, forAI, isBlank, lines, matchableText, sampleDoc, TEMPLATES, uid } from '@/lib/resume/model';
 import { DEFAULT_LAYOUT, pageFit, type PageLayout } from '@/lib/resume/pages';
 import { resumeProgress, sectionProgress } from '@/lib/resume/progress';
 import { resumeWords } from '@/lib/resume/headings';
@@ -191,6 +192,39 @@ function Builder() {
     return () => clearTimeout(timer);
   }, [job]);
 
+  /* ── Arrival from the home page or template gallery: /builder?template=modern&lang=ne ── */
+  const arrived = useRef(false);
+  /** The "Switched to X" toast waits until a requested interface language has loaded, so it reads in that language. */
+  const [arrivalToast, setArrivalToast] = useState<{ template: Design['template']; lang: string } | null>(null);
+  useEffect(() => {
+    if (!arrivalToast || arrivalToast.lang !== locale) return;
+    toast(t('design.switched', { name: t(`templates.${arrivalToast.template}.label`) }), { action: { label: t('common.undo'), run: ws.undo } });
+    setArrivalToast(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arrivalToast, locale, t]);
+  useEffect(() => {
+    if (!ws.ready || arrived.current) return;
+    arrived.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const lang = params.get('lang');
+    const template = params.get('template');
+    if (isLocale(lang) && lang !== locale) setLocale(lang);
+    const info = TEMPLATES.find(x => x.id === template);
+    if (info && info.id !== ws.doc.design.template) {
+      ws.checkpoint();
+      ws.setDesign({ template: info.id });
+      setArrivalToast({ template: info.id, lang: isLocale(lang) ? lang : locale });
+    }
+    if (lang !== null || template !== null) {
+      params.delete('lang');
+      params.delete('template');
+      const q = params.toString();
+      // Keep the router's state, so this stays the same history entry.
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ws.ready]);
+
   /* ── Starter guide persistence ── */
   useEffect(() => {
     try {
@@ -207,19 +241,22 @@ function Builder() {
   };
 
   /* ── Review ── */
+  /** Nothing typed yet. Review still lists what's missing, but badges stay quiet until there's something to review. */
+  const blank = useMemo(() => isBlank(doc), [doc]);
   const findings = useMemo(() => review(doc, pages, t), [doc, pages, t]);
   const { dismissed, dismiss, restore, restoreAll } = useDismissed(doc.id);
   // Dismissed findings stay listed in the panel but no longer count in the badges.
   const active = useMemo(() => findings.filter(f => !dismissed.has(f.id)), [findings, dismissed]);
   const counts = useMemo(() => {
     const out: Partial<Record<Section, { n: number; level: 'danger' | 'warn' }>> = {};
+    if (blank) return out;
     for (const f of active) {
       if (f.severity === 'tip') continue;
       const cur = out[f.section] ?? { n: 0, level: 'warn' as const };
       out[f.section] = { n: cur.n + 1, level: f.severity === 'fix' ? 'danger' : cur.level };
     }
     return out;
-  }, [active]);
+  }, [active, blank]);
   const mustFix = active.filter(f => f.severity === 'fix').length;
   const worth = active.filter(f => f.severity === 'improve').length;
 
@@ -388,6 +425,7 @@ function Builder() {
 
   const runPolish = async (scope: PolishScope) => {
     const key = scope.kind === 'all' ? 'all' : scope.kind === 'summary' ? 'summary' : `${scope.kind}:${scope.id}`;
+    track('ai_tool', { tool: `polish_${scope.kind}` });
     setAiBusy(key);
     try {
       const result = await postAI<RewriteResult>('polish', { resume: resumeForAI(), scope });
@@ -403,6 +441,7 @@ function Builder() {
 
   const runTailor = async () => {
     setAiBusy('tailor');
+    track('ai_tool', { tool: 'tailor' });
     try {
       const result = await postAI<RewriteResult>('tailor', { resume: resumeForAI(), jobDescription: job.description });
       setMissingFromAI(result.missingKeywords ?? []);
@@ -430,6 +469,7 @@ function Builder() {
 
   const runLetter = async (tone: LetterTone) => {
     setAiBusy('letter');
+    track('ai_tool', { tool: 'cover_letter' });
     const previous = ws.letter;
     try {
       const result = await postAI<CoverLetterResult>('cover-letter', {
@@ -453,6 +493,7 @@ function Builder() {
   const runLinkedIn = async (target?: DraftTarget) => {
     setAiBusy(target ? `linkedin:${target.part}:${target.angle}` : 'linkedin');
     setLinkedinError(null);
+    track('ai_tool', { tool: 'linkedin' });
     const previous = linkedin.state.drafts;
     try {
       const result = await postAI<LinkedInResult>('linkedin', {
@@ -479,12 +520,27 @@ function Builder() {
   const linkedinSource = useMemo(() => JSON.stringify(forAI(doc)), [doc]);
 
   /* ── Export ── */
+  // Latest values for the print shortcut, which is registered once.
+  const printState = useRef({ doc, side, lettersTab, letter: ws.letter });
+  printState.current = { doc, side, lettersTab, letter: ws.letter };
+
   const print = useCallback((target: 'resume' | 'letter') => {
+    track('export', { format: target === 'resume' ? 'pdf' : 'letter_pdf' });
     setPrintTarget(target);
     setMenu(null);
     // Let the print root render, and fonts settle, before opening the dialog.
     requestAnimationFrame(() => {
-      (document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(() => window.print(), 50));
+      (document.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(() => {
+        // "Save as PDF" names the file after the page title: make it the person's name, not the app's.
+        const previous = document.title;
+        document.title = fileBase(printState.current.doc, target === 'resume' ? 'Resume' : 'Cover_Letter');
+        const restore = () => {
+          document.title = previous;
+          window.removeEventListener('afterprint', restore);
+        };
+        window.addEventListener('afterprint', restore);
+        window.print();
+      }, 50));
     });
   }, []);
 
@@ -492,7 +548,9 @@ function Builder() {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p') {
         e.preventDefault();
-        print('resume');
+        // On the cover-letter tab, the shortcut prints the letter.
+        const { side: s, lettersTab: tab, letter } = printState.current;
+        print(s === 'letters' && tab === 'letter' && letter.trim() ? 'letter' : 'resume');
       }
     };
     window.addEventListener('keydown', onKey);
@@ -501,6 +559,7 @@ function Builder() {
 
   const copyText = async () => {
     setMenu(null);
+    track('export', { format: 'copy_text' });
     try {
       await navigator.clipboard.writeText(toPlainText(doc));
       toast(t('export.copiedText'));
@@ -541,9 +600,9 @@ function Builder() {
   })();
 
   const showSide = (tab: SideTab) => { setSide(tab); setMobileView('side'); };
+  const editFromPreview = (s: Section, target?: string) => coachGo({ to: 'edit', section: s, target });
   const openTemplates = () => setTemplatesOpen(true);
   const startWithName = () => coachGo({ to: 'edit', section: 'profile', target: 'field:name' });
-  const blank = isBlank(doc);
   const showExample = exampleMode === 'on' || (exampleMode === 'auto' && blank);
   const exampleDoc = useMemo(() => ({ ...sampleDoc(), design: doc.design }), [doc.design]);
   const templateName = t(`templates.${doc.design.template}.label`);
@@ -562,7 +621,7 @@ function Builder() {
   const resumeLangName = LOCALES.find(l => l.id === (doc.design.lang ?? 'en'))?.native ?? 'English';
   /** On phones, these live behind "More" in the bottom bar. */
   const MORE_TABS: SideTab[] = ['job', 'letters', 'saved'];
-  const reviewBadge = mustFix + worth > 0
+  const reviewBadge = !blank && mustFix + worth > 0
     ? <span className={`tab-count ${mustFix ? 'danger' : 'warn'}`}><span aria-hidden="true">{t.num(mustFix + worth)}</span><span className="sr-only">, {t.n('views.toFix', mustFix + worth)}</span></span>
     : undefined;
 
@@ -621,6 +680,7 @@ function Builder() {
         <button ref={langBtn} type="button" className="btn btn-ghost btn-sm lang-btn" aria-haspopup="menu" aria-expanded={menu === 'lang'} aria-label={`${t('lang.label')}: ${currentLocale.native}`} onClick={() => setMenu(m => (m === 'lang' ? null : 'lang'))}>
           <Icon name="globe" size={16} />
           <span className="lang-name" lang={currentLocale.tag}>{currentLocale.native}</span>
+          <span className="lang-code" lang={currentLocale.tag} aria-hidden="true">{Array.from(currentLocale.native).slice(0, 2).join('').toUpperCase()}</span>
           <Icon name="chevronDown" size={14} className="lang-caret" />
         </button>
         <Menu anchor={langBtn} open={menu === 'lang'} onClose={closeMenu} label={t('lang.label')}>
@@ -632,9 +692,6 @@ function Builder() {
 
         <button type="button" className="btn btn-ghost btn-icon hide-sm hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
           <Icon name="undo" />
-        </button>
-        <button type="button" className="btn btn-ghost btn-icon hide-sm hide-md" onClick={toggleTheme} aria-label={t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')} title={t(theme === 'dark' ? 'top.lightTheme' : 'top.darkTheme')}>
-          <Icon name={theme === 'dark' ? 'sun' : 'moon'} />
         </button>
 
         <button ref={layoutBtn} type="button" className="btn btn-ghost btn-icon hide-sm" aria-haspopup="menu" aria-expanded={menu === 'layout'} aria-label={t('layout.menu')} title={t('layout.menu')} onClick={() => setMenu(m => (m === 'layout' ? null : 'layout'))}>
@@ -649,17 +706,21 @@ function Builder() {
           <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
         </Menu>
 
+        {authReady && !user && (
+          <Link href="/auth?next=/builder" className="btn btn-ghost hide-md topbar-signin">{t('menu.signIn')}</Link>
+        )}
+
         <button ref={exportBtn} type="button" className="btn btn-primary" aria-label={t('top.export')} aria-haspopup="menu" aria-expanded={menu === 'export'} onClick={() => setMenu(m => (m === 'export' ? null : 'export'))}>
           <Icon name="download" />
           <span className="hide-sm">{t('top.export')}</span>
         </button>
         <Menu anchor={exportBtn} open={menu === 'export'} onClose={closeMenu} label={t('top.export')}>
           <MenuItem icon="printer" hint="Ctrl+P" onSelect={() => print('resume')}>{t('export.pdf')}</MenuItem>
-          <MenuItem icon="fileText" onSelect={() => { setMenu(null); downloadDocx(doc).catch(() => toast(t('common.wordFailed'), { tone: 'error' })); }}>{t('export.word')}</MenuItem>
+          <MenuItem icon="fileText" onSelect={() => { setMenu(null); track('export', { format: 'docx' }); downloadDocx(doc).catch(() => toast(t('common.wordFailed'), { tone: 'error' })); }}>{t('export.word')}</MenuItem>
           <MenuItem icon="copy" onSelect={copyText}>{t('export.copyText')}</MenuItem>
-          <MenuItem icon="file" onSelect={() => { setMenu(null); saveBlob(new Blob([toPlainText(doc)], { type: 'text/plain;charset=utf-8' }), `${fileBase(doc)}.txt`); }}>{t('export.textFile')}</MenuItem>
+          <MenuItem icon="file" onSelect={() => { setMenu(null); track('export', { format: 'txt' }); saveBlob(new Blob([toPlainText(doc)], { type: 'text/plain;charset=utf-8' }), `${fileBase(doc)}.txt`); }}>{t('export.textFile')}</MenuItem>
           <div className="menu-sep" />
-          <MenuItem icon="download" onSelect={() => { setMenu(null); downloadBackup(doc, ws.letter); }}>{t('export.backup')}</MenuItem>
+          <MenuItem icon="download" onSelect={() => { setMenu(null); track('export', { format: 'backup' }); downloadBackup(doc, ws.letter); }}>{t('export.backup')}</MenuItem>
         </Menu>
 
         <button ref={moreBtn} type="button" className="btn btn-ghost btn-icon" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label={t(user ? 'top.account' : 'top.more')} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}>
@@ -679,7 +740,7 @@ function Builder() {
           <div className="menu-sep" />
           {user
             ? <MenuItem icon="logout" onSelect={() => { setMenu(null); signOut(auth); }}>{t('menu.signOut')}</MenuItem>
-            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/'; }}>{t('menu.signIn')}</MenuItem>}
+            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/builder'; }}>{t('menu.signIn')}</MenuItem>}
         </Menu>
       </header>
 
@@ -733,6 +794,7 @@ function Builder() {
                   {fit.short}
                 </button>
               )}
+              {!showExample && <span className="preview-hint"><Icon name="pen" size={14} />{t('preview.editHint')}</span>}
               <span className="spacer" />
               <button type="button" className="btn btn-sm" onClick={openTemplates} title={t('preview.templateTitle')}>
                 <Icon name="layout" size={14} />
@@ -747,25 +809,22 @@ function Builder() {
           )}
 
           <div className={`side-body${side === 'preview' ? ' is-preview' : ''}`} {...tabPanelProps('side', side)}>
-            {side === 'preview' && (showExample || blank) && (
+            {side === 'preview' && showExample && (
               <div className="preview-note" role="note">
                 <Icon name="info" size={18} className="preview-note-icon" />
-                <div className="preview-note-body">
-                  <p className="preview-note-title">{t(showExample ? 'preview.exampleTitle' : 'preview.emptyTitle')}</p>
-                  <p>{showExample ? t('preview.exampleBody', { name: templateName }) : t('preview.emptyBody')}</p>
-                  <div className="preview-note-actions">
-                    <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>
-                    <button type="button" className="btn btn-sm" onClick={openTemplates}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
-                    {showExample
-                      ? <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('off')}>{t('preview.showMine')}</button>
-                      : <button type="button" className="btn btn-sm btn-ghost" onClick={() => setExampleMode('on')}>{t('preview.showExample2')}</button>}
-                  </div>
+                <p className="preview-note-body">
+                  <span className="preview-note-title">{t('preview.exampleTitle')}.</span>{' '}
+                  {t('preview.exampleBody', { name: templateName })}
+                </p>
+                <div className="preview-note-actions">
+                  {phone && <button type="button" className="btn btn-sm btn-primary" onClick={startWithName}>{t('preview.startName')}</button>}
+                  <button type="button" className="btn btn-sm" onClick={openTemplates}><Icon name="layout" size={14} />{t('preview.chooseTemplate')}</button>
                 </div>
               </div>
             )}
             {side === 'preview' && (
               <div className="preview-stage">
-                <Preview doc={showExample ? exampleDoc : doc} zoom={zoom} example={showExample} />
+                <Preview doc={showExample ? exampleDoc : doc} zoom={zoom} example={showExample} onEdit={showExample ? undefined : editFromPreview} />
               </div>
             )}
             {side === 'coach' && (
@@ -872,7 +931,7 @@ function Builder() {
           <button key={tab.id} type="button" aria-current={mobileView === 'side' && side === tab.id ? 'page' : undefined} onClick={() => showSide(tab.id)}>
             <Icon name={tab.icon} size={20} />
             {tab.short}
-            {tab.id === 'review' && mustFix > 0 && <><span className="dot" aria-hidden="true" /><span className="sr-only">, {t.n('views.mustFix', mustFix)}</span></>}
+            {tab.id === 'review' && !blank && mustFix > 0 && <><span className="dot" aria-hidden="true" /><span className="sr-only">, {t.n('views.mustFix', mustFix)}</span></>}
           </button>
         ))}
         <button

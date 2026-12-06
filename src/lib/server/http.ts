@@ -15,7 +15,15 @@ const buckets = new Map<string, Bucket>();
 const PER_MINUTE = 6;
 const PER_DAY = Number(process.env.AI_DAILY_LIMIT) || 40;
 
+/**
+ * The visitor's address. Cloudflare (in front of cv.nepastra.com) sets
+ * CF-Connecting-IP to the real client; a proxy between Cloudflare and the app
+ * may rewrite X-Forwarded-For, which would otherwise put every visitor in one
+ * shared daily bucket.
+ */
 function clientIp(req: Request): string {
+  const cf = req.headers.get('cf-connecting-ip');
+  if (cf) return cf.trim();
   const fwd = req.headers.get('x-forwarded-for');
   if (fwd) return fwd.split(',')[0].trim();
   return req.headers.get('x-real-ip') || 'local';

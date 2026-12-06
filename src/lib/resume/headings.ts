@@ -21,6 +21,8 @@ export interface ResumeWords {
   /** Placeholders shown on screen only, never printed. */
   ghostName: string;
   ghostTitle: string;
+  /** End date of an ongoing role. Recognised as "present" by the date checks (dates.ts). */
+  present: string;
   /** Cover-letter frame. The body comes from the AI or the user. */
   greeting: (recipient: string) => string;
   signoff: string;
@@ -33,7 +35,7 @@ export const RESUME_WORDS: Record<ResumeLang, ResumeWords> = {
     tag: 'en',
     summary: 'Summary', profile: 'Profile', experience: 'Experience', projects: 'Projects', education: 'Education',
     skills: 'Skills', certifications: 'Certifications', languages: 'Languages', interests: 'Interests', contact: 'Contact',
-    ghostName: 'Your Name', ghostTitle: 'Target job title',
+    ghostName: 'Your Name', ghostTitle: 'Target job title', present: 'Present',
     greeting: r => `Dear ${r || 'Hiring Manager'},`,
     signoff: 'Kind regards,',
     promptName: 'English',
@@ -42,7 +44,7 @@ export const RESUME_WORDS: Record<ResumeLang, ResumeWords> = {
     tag: 'ne-NP',
     summary: 'सारांश', profile: 'परिचय', experience: 'कार्य अनुभव', projects: 'परियोजनाहरू', education: 'शिक्षा',
     skills: 'सीपहरू', certifications: 'प्रमाणपत्र तथा पुरस्कार', languages: 'भाषाहरू', interests: 'रुचिहरू', contact: 'सम्पर्क',
-    ghostName: 'तपाईंको नाम', ghostTitle: 'लक्षित पद',
+    ghostName: 'तपाईंको नाम', ghostTitle: 'लक्षित पद', present: 'हालसम्म',
     greeting: r => (r ? `आदरणीय ${r},` : 'आदरणीय महोदय/महोदया,'),
     signoff: 'भवदीय,',
     promptName: 'Nepali, in Devanagari script',
@@ -51,7 +53,7 @@ export const RESUME_WORDS: Record<ResumeLang, ResumeWords> = {
     tag: 'hi-IN',
     summary: 'सारांश', profile: 'परिचय', experience: 'कार्य अनुभव', projects: 'प्रोजेक्ट', education: 'शिक्षा',
     skills: 'कौशल', certifications: 'प्रमाणपत्र और पुरस्कार', languages: 'भाषाएँ', interests: 'रुचियाँ', contact: 'संपर्क',
-    ghostName: 'आपका नाम', ghostTitle: 'लक्षित पद',
+    ghostName: 'आपका नाम', ghostTitle: 'लक्षित पद', present: 'वर्तमान',
     greeting: r => (r ? `आदरणीय ${r},` : 'आदरणीय महोदय/महोदया,'),
     signoff: 'सादर,',
     promptName: 'Hindi, in Devanagari script',

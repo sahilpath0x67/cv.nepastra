@@ -45,7 +45,7 @@ export function SavedPanel({ user, ready, items, loading, error, currentId, isLi
             <Icon name="cloud" size={28} style={{ color: 'var(--text-3)', margin: '0 auto 10px' }} />
             <h3>{t('saved.signInTitle')}</h3>
             <p style={{ marginBottom: 16 }}>{t('saved.signInBody')}</p>
-            <Link href="/auth?next=/" className="btn btn-primary">{t('saved.signIn')}</Link>
+            <Link href="/auth?next=/builder" className="btn btn-primary">{t('saved.signIn')}</Link>
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import type { SVGProps } from 'react';
+import { useId, type SVGProps } from 'react';
 
 /** Small stroke icon set, drawn on a 24px grid. */
 const PATHS = {
@@ -27,6 +27,9 @@ const PATHS = {
   pen: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  eyeOff: 'M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6',
+  arrowLeft: 'M19 12H5M11 6l-6 6 6 6',
+  arrowRight: 'M5 12h14M13 6l6 6-6 6',
   listCheck: 'M11 6h9M11 12h9M11 18h9M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17',
   target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
   mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
@@ -49,6 +52,7 @@ const PATHS = {
   panelLeft: 'M4 4h16v16H4zM9 4v16M14 10l2 2-2 2',
   panelRight: 'M4 4h16v16H4zM15 4v16M10 10l-2 2 2 2',
   rows: 'M4 6h16M4 10h16M4 14h16M4 18h16',
+  menu: 'M4 7h16M4 12h16M4 17h16',
   globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.5 9h17M3.5 15h17M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3z',
   compass: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z',
   linkedin: 'M4 4h16v16H4zM8 10v6M8 7.5v.01M12 16v-6M12 13a2.5 2.5 0 0 1 5 0v3',
@@ -82,14 +86,17 @@ export const BRAND_STOPS: [number, string][] = [[0, '#c8103f'], [0.42, '#6d0fbf'
 
 /** NepAstra mark: one zigzag line, red through purple to blue. No background, so it sits on light and dark themes alike. */
 export function BrandMark({ size = 26 }: { size?: number }) {
+  // A unique gradient id per mark: the logo appears several times on a page (header, footer), and a
+  // shared id breaks every copy whenever the first one is hidden.
+  const id = `nepastra-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg className="brand-mark" width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <defs>
-        <linearGradient id="nepastra-mark" x1="4" y1="22" x2="28" y2="10" gradientUnits="userSpaceOnUse">
+        <linearGradient id={id} x1="4" y1="22" x2="28" y2="10" gradientUnits="userSpaceOnUse">
           {BRAND_STOPS.map(([o, c]) => <stop key={o} offset={o} stopColor={c} />)}
         </linearGradient>
       </defs>
-      <path d={BRAND_PATH} fill="none" stroke="url(#nepastra-mark)" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={BRAND_PATH} fill="none" stroke={`url(#${id})`} strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

@@ -7,6 +7,8 @@ import { errorText } from '@/lib/i18n/text';
 import { readPhoto } from '@/lib/image';
 import type { CoachAction, CoachGo } from '@/lib/resume/coach';
 import { LOCALES } from '@/lib/i18n/locales';
+import { isPresent } from '@/lib/resume/dates';
+import { resumeWords } from '@/lib/resume/headings';
 import { ACCENTS, FONTS, RESUME_LANGS, SIZES, TEMPLATES, isBlank, lines, period, sampleDoc } from '@/lib/resume/model';
 import { resumeProgress, type Progress, type SectionProgress } from '@/lib/resume/progress';
 import type { Section } from '@/lib/resume/review';
@@ -92,8 +94,9 @@ export function Editor({ ws, section, onSection, focus, counts, aiBusy, onAI, on
       <SectionRail section={section} onSelect={onSection} sections={sections} counts={counts} templateLabel={t(`templates.${ws.doc.design.template}.label`)} />
       <section className="editor" id="editor-column" aria-label={t('sections.label')}>
         <div className="editor-body" ref={bodyRef}>
-          <NextStep progress={progress} next={next} onCoachGo={onCoachGo} onOpenCoach={onOpenCoach} onOpenReview={onOpenReview} />
-          {section === 'profile' && <ProfileSection ws={ws} aiBusy={aiBusy} onAI={onAI} onImport={onImport} onOpenCoach={onOpenCoach} />}
+          {/* While the first-visit welcome shows, it is the one message; the checklist arrives once there's something to track. */}
+          {!(ws.fresh && isBlank(ws.doc)) && <NextStep progress={progress} next={next} onCoachGo={onCoachGo} onOpenCoach={onOpenCoach} onOpenReview={onOpenReview} />}
+          {section === 'profile' && <ProfileSection ws={ws} aiBusy={aiBusy} onAI={onAI} onImport={onImport} />}
           {section === 'experience' && <ExperienceSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
           {section === 'education' && <EducationSection ws={ws} focus={focus} />}
           {section === 'projects' && <ProjectsSection ws={ws} focus={focus} aiBusy={aiBusy} onAI={onAI} />}
@@ -312,7 +315,7 @@ function AIButton({ busy, disabled, onClick, children, title }: { busy: boolean;
 
 /* ── Profile ──────────────────────────────────────────────────────────────── */
 
-function ProfileSection({ ws, aiBusy, onAI, onImport, onOpenCoach }: Pick<EditorProps, 'ws' | 'aiBusy' | 'onAI' | 'onImport' | 'onOpenCoach'>) {
+function ProfileSection({ ws, aiBusy, onAI, onImport }: Pick<EditorProps, 'ws' | 'aiBusy' | 'onAI' | 'onImport'>) {
   const t = useT();
   const p = ws.doc.profile;
   const toast = useToast();
@@ -338,14 +341,14 @@ function ProfileSection({ ws, aiBusy, onAI, onImport, onOpenCoach }: Pick<Editor
           <p className="welcome-title">{t('welcome.title')}</p>
           <p className="welcome-text">{t('welcome.body')}</p>
           <div className="welcome-actions">
-            <button type="button" className="btn btn-sm" onClick={onOpenCoach}><Icon name="compass" size={14} />{t('welcome.guides')}</button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={onImport}><Icon name="upload" size={14} />{t('welcome.import')}</button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.replace(sampleDoc())} title={t('welcome.exampleTitle')}>
+            <button type="button" className="link-btn" onClick={() => ws.replace(sampleDoc())} title={t('welcome.exampleTitle')}>
               <Icon name="fileText" size={14} />{t('welcome.example')}
             </button>
-            <span className="spacer" />
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => ws.setFresh(false)}>{t('common.dismiss')}</button>
+            <button type="button" className="link-btn" onClick={onImport}><Icon name="upload" size={14} />{t('welcome.import')}</button>
           </div>
+          <button type="button" className="btn btn-ghost btn-icon btn-sm welcome-close" onClick={() => ws.setFresh(false)} aria-label={t('common.dismiss')} title={t('common.dismiss')}>
+            <Icon name="x" size={16} />
+          </button>
         </div>
       )}
 
@@ -509,6 +512,14 @@ function ExperienceSection({ ws, focus, aiBusy, onAI }: Pick<EditorProps, 'ws' |
               <TextField label={t('entry.start')} value={e.start} onChange={v => ws.updateEntry('experience', e.id, { start: v })} placeholder="Mar 2022" />
               <TextField label={t('entry.end')} value={e.end} onChange={v => ws.updateEntry('experience', e.id, { end: v })} placeholder="Present" />
             </div>
+            <label className="check" style={{ marginTop: -8 }}>
+              <input
+                type="checkbox"
+                checked={isPresent(e.end)}
+                onChange={ev => ws.updateEntry('experience', e.id, { end: ev.target.checked ? resumeWords(ws.doc.design.lang).present : '' })}
+              />
+              {t('experience.current')}
+            </label>
             <TextField label={t('entry.location')} hint={t('common.optional')} value={e.location} onChange={v => ws.updateEntry('experience', e.id, { location: v })} placeholder="Kathmandu" />
             <AreaField
               label={t('experience.bullets')}

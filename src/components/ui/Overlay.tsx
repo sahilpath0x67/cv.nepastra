@@ -140,11 +140,15 @@ export function Dialog({
   const ref = useRef<HTMLDivElement>(null);
   // Back (Android system back, browser back) closes the dialog instead of leaving the page.
   useBackClose(true, onClose);
+  // Callers pass inline arrows, so keep the latest in a ref: the setup below must run once per
+  // opening, or every parent re-render (autosave, picking a template) would steal focus back.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.querySelector<HTMLElement>('input, textarea, button:not([data-close])')?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') close.current();
       if (e.key === 'Tab' && ref.current) {
         const nodes = [...ref.current.querySelectorAll<HTMLElement>('button, input, textarea, select, a[href]')].filter(n => !n.hasAttribute('disabled'));
         if (!nodes.length) return;
@@ -162,7 +166,7 @@ export function Dialog({
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, []);
 
   return createPortal(
     <div className="scrim" onPointerDown={e => e.target === e.currentTarget && onClose()}>
