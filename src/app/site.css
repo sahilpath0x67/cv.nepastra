@@ -280,6 +280,36 @@
   padding: 12px; border-radius: var(--radius); background: var(--warn-soft); color: var(--text); font-size: 13.5px; line-height: 1.5;
   border: 1px solid color-mix(in srgb, var(--warn) 25%, transparent);
 }
+/* Each step (sign in, phone number, code...) eases in when it replaces the last. */
+.auth-step { animation: auth-step-in 260ms var(--ease) both; }
+@keyframes auth-step-in { from { opacity: 0; transform: translateY(6px); } }
+.auth-providers { display: grid; gap: 12px; }
+.auth-note {
+  display: flex; align-items: flex-start; gap: 8px; margin-bottom: 16px; padding: 12px;
+  border-radius: var(--radius); background: var(--primary-soft); color: var(--text);
+  border: 1px solid var(--primary-border); font-size: 13.5px; line-height: 1.5;
+}
+.auth-note svg { flex-shrink: 0; margin-top: 2px; color: var(--primary-text); }
+.auth-guest { margin-top: 16px; text-align: center; }
+.auth-guest .btn { color: var(--text-2); }
+.auth-guest p { margin-top: 4px; font-size: 13px; color: var(--text-3); line-height: 1.5; }
+.auth-resend { align-self: center; display: inline-flex; align-items: center; gap: 8px; }
+.auth-resend:disabled { color: var(--text-3); text-decoration: none; cursor: default; }
+
+/* Phone number: a compact country code ("NP +977") over a native select, then the number. */
+.phone-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.phone-cc { position: relative; display: block; }
+.phone-cc-value {
+  display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 10px 0 12px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface);
+  color: var(--text); font-size: 15px; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-1); transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.phone-cc-value svg { color: var(--text-3); }
+.phone-cc select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.phone-cc:has(select:focus-visible) .phone-cc-value { border-color: var(--primary); box-shadow: var(--focus); }
+@media (hover: hover) { .phone-cc:hover .phone-cc-value { background: var(--hover); } }
+.input-code { font-size: 22px; letter-spacing: 0.4em; font-variant-numeric: tabular-nums; text-align: center; padding-left: 0.4em; }
 .auth-done { display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; color: var(--text-2); }
 .auth-foot { display: flex; justify-content: space-between; gap: 16px; color: var(--text-3); font-size: 13px; }
 .auth-foot a { color: var(--text-3); display: inline-block; }

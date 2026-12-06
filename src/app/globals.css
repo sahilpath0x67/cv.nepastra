@@ -336,10 +336,26 @@ a.btn { text-decoration: none; }
 .topbar .btn-ghost { color: var(--text-2); }
 .doc-meta { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
-/* Theme toggle: the icon follows <html data-theme>, set before first paint. */
-.theme-icon-sun { display: none; }
-:root[data-theme='dark'] .theme-icon-sun { display: inline; }
-:root[data-theme='dark'] .theme-icon-moon { display: none; }
+/* Theme toggle: the icon follows <html data-theme>, set before first paint.
+   Both icons share one cell; the outgoing one turns away as the other turns in. */
+.theme-icons { display: inline-grid; place-items: center; flex-shrink: 0; }
+.theme-icons > svg { grid-area: 1 / 1; transition: transform 420ms var(--ease), opacity 220ms ease; }
+.theme-icon-sun { opacity: 0; transform: rotate(-90deg) scale(0.4); }
+:root[data-theme='dark'] .theme-icon-sun { opacity: 1; transform: none; }
+:root[data-theme='dark'] .theme-icon-moon { opacity: 0; transform: rotate(90deg) scale(0.4); }
+
+/* Theme change (see ThemeToggle.tsx). With View Transitions the new theme grows
+   out of the toggle (the circle is animated from script) or crossfades; without
+   them, colours ease instead of cutting. Reduced motion skips all of it. */
+:root.theme-vt::view-transition-old(root),
+:root.theme-vt::view-transition-new(root) { animation-duration: 280ms; animation-timing-function: ease; }
+:root.theme-vt-reveal::view-transition-old(root),
+:root.theme-vt-reveal::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root.theme-fade, :root.theme-fade *, :root.theme-fade *::before, :root.theme-fade *::after {
+  transition-property: color, background-color, border-color, outline-color, fill, stroke, box-shadow, text-decoration-color, opacity, transform !important;
+  transition-duration: 280ms !important;
+  transition-timing-function: ease !important;
+}
 .brand { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--text); flex-shrink: 0; border-radius: var(--radius-s); }
 .brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
 /* Wordmark as in the NepAstra logo: one solid, bold word; the product name follows, quieter. */
@@ -958,6 +974,14 @@ li[data-done='true'] .check-label { color: var(--text-2); }
   padding: 12px; border-radius: var(--radius); font-size: 13.5px; line-height: 1.45;
 }
 .form-error svg, .form-ok svg { flex-shrink: 0; margin-top: 1px; }
+/* Saved panel, guest accounts: how to keep the resumes. */
+.saved-guest {
+  display: flex; gap: 8px; align-items: flex-start; margin-bottom: 16px; padding: 12px;
+  border-radius: var(--radius); background: var(--primary-soft); border: 1px solid var(--primary-border);
+  font-size: 13.5px; line-height: 1.45;
+}
+.saved-guest > svg { flex-shrink: 0; margin-top: 2px; color: var(--primary-text); }
+.saved-guest .btn { margin-top: 8px; }
 .form-error { background: var(--danger-soft); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent); }
 .form-ok { background: var(--ok-soft); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent); }
 

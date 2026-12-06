@@ -43,7 +43,7 @@ import { Resizer } from './ui/Resizer';
 import { reveal } from './ui/reveal';
 import { TabList, tabPanelProps } from './ui/Tabs';
 import { useBackClose } from './ui/useBackClose';
-import { ThemeButton, useTheme } from './ThemeToggle';
+import { ThemeButton } from './ThemeToggle';
 
 type SideTab = 'preview' | 'coach' | 'review' | 'job' | 'letters' | 'saved';
 const JOB_KEY = 'nepastra-cv:job';
@@ -72,7 +72,6 @@ function Builder() {
   const ws = useWorkspace(onStorageError);
   const { doc } = ws;
   const { user, ready: authReady } = useUser();
-  const { theme, toggle: toggleTheme } = useTheme();
 
   const [section, setSectionState] = useState<Section>('profile');
   const [side, setSideState] = useState<SideTab>('preview');
@@ -607,7 +606,10 @@ function Builder() {
   const exampleDoc = useMemo(() => ({ ...sampleDoc(), design: doc.design }), [doc.design]);
   const templateName = t(`templates.${doc.design.template}.label`);
   const canPolish = !!doc.profile.summary.trim() || doc.experience.some(e => lines(e.bullets).length > 0);
-  const initials = (user?.displayName || user?.email || '?').trim()[0]?.toUpperCase();
+  const isGuest = !!user?.isAnonymous;
+  /** Phone and guest accounts have no name or email to take a letter from: they get the person icon. */
+  const initials = (user?.displayName || user?.email || '').trim()[0]?.toUpperCase();
+  const accountLabel = user ? (user.email || user.phoneNumber || (isGuest ? t('menu.guest') : user.displayName)) : '';
 
   const SIDE_TABS: { id: SideTab; label: string; short: string; icon: IconName }[] = [
     { id: 'preview', label: t('views.preview'), short: t('views.preview'), icon: 'eye' },
@@ -697,7 +699,7 @@ function Builder() {
           ))}
         </Menu>
 
-        <ThemeButton label={t('top.darkTheme')} className="btn btn-ghost btn-icon hide-md" />
+        <ThemeButton label={t('top.darkTheme')} />
 
         <button type="button" className="btn btn-ghost btn-icon hide-md" onClick={ws.undo} disabled={!ws.canUndo} aria-label={t('top.undo')} title={t('top.undoTitle')}>
           <Icon name="undo" />
@@ -718,7 +720,7 @@ function Builder() {
         </div>
         <span className="topbar-divider hide-md" />
 
-        {authReady && !user && (
+        {authReady && (!user || isGuest) && (
           <Link href="/auth?next=/builder" className="btn btn-ghost hide-xl topbar-signin">{t('menu.signIn')}</Link>
         )}
 
@@ -736,24 +738,24 @@ function Builder() {
         </Menu>
 
         <button ref={moreBtn} type="button" className="btn btn-ghost btn-icon" aria-haspopup="menu" aria-expanded={menu === 'more'} aria-label={t(user ? 'top.account' : 'top.more')} onClick={() => setMenu(m => (m === 'more' ? null : 'more'))}>
-          {user ? <span className="avatar">{user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials}</span> : <Icon name="more" size={20} strokeWidth={2.25} />}
+          {user ? <span className="avatar">{user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" /> : initials || <Icon name="user" size={16} />}</span> : <Icon name="more" size={20} strokeWidth={2.25} />}
         </button>
         </div>
         <Menu anchor={moreBtn} open={menu === 'more'} onClose={closeMenu} label={t('top.more')}>
-          {user && <div className="menu-label">{user.email}</div>}
+          {accountLabel && <div className="menu-label">{accountLabel}</div>}
           <MenuItem icon="plus" onSelect={() => { setMenu(null); if (isBlank(doc)) startNew(); else setConfirmNew(true); }}>{t('menu.newResume')}</MenuItem>
           <MenuItem icon="fileText" onSelect={() => { setMenu(null); ws.replace(sampleDoc()); toast(t('toast.exampleLoaded'), { action: { label: t('common.undo'), run: ws.undo } }); }}>{t('menu.example')}</MenuItem>
           <MenuItem icon="upload" onSelect={() => { setMenu(null); importRef.current?.click(); }}>{t('menu.import')}</MenuItem>
           <MenuItem icon="folder" onSelect={() => { setMenu(null); showSide('saved'); }}>{t('menu.saved')}</MenuItem>
           <div className="menu-sep" />
           <MenuItem icon="undo" onSelect={() => { setMenu(null); ws.undo(); }} disabled={!ws.canUndo}>{t('top.undo')}</MenuItem>
-          <MenuItem icon="moon" checked={theme === 'dark'} onSelect={() => { setMenu(null); toggleTheme(); }}>{t('top.darkTheme')}</MenuItem>
           <MenuItem icon="rows" checked={compact} onSelect={() => { setMenu(null); setCompact(!compact); }}>{t('layout.compact')}</MenuItem>
           <MenuItem icon="refresh" onSelect={() => { setMenu(null); resetLayout(); }} disabled={!layoutChanged}>{t('menu.resetLayout')}</MenuItem>
           <div className="menu-sep" />
-          {user
+          {/* A guest who signs out can't get back in, so guests get the way to keep their resumes instead. */}
+          {user && !isGuest
             ? <MenuItem icon="logout" onSelect={() => { setMenu(null); signOut(auth); }}>{t('menu.signOut')}</MenuItem>
-            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/builder'; }}>{t('menu.signIn')}</MenuItem>}
+            : <MenuItem icon="user" onSelect={() => { setMenu(null); window.location.href = '/auth?next=/builder'; }}>{t(isGuest ? 'menu.keepResumes' : 'menu.signIn')}</MenuItem>}
         </Menu>
       </header>
 

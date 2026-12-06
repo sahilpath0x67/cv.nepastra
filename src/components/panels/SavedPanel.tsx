@@ -57,6 +57,16 @@ export function SavedPanel({ user, ready, items, loading, error, currentId, isLi
       <h1 className="panel-title">{t('saved.title')}</h1>
       <p className="panel-lead">{t(isLinked ? 'saved.leadLinked' : 'saved.leadUnlinked')}</p>
 
+      {user.isAnonymous && (
+        <div className="saved-guest" role="note">
+          <Icon name="info" size={16} />
+          <div>
+            <p>{t('saved.guestNote')}</p>
+            <Link href="/auth?next=/builder" className="btn btn-sm">{t('saved.guestAction')}</Link>
+          </div>
+        </div>
+      )}
+
       {!isLinked && (
         <button type="button" className="btn btn-primary" onClick={onSave} disabled={saving} style={{ marginBottom: 16 }}>
           {saving ? <span className="spinner" /> : <Icon name="cloud" />}

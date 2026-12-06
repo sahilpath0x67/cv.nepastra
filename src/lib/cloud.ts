@@ -51,7 +51,7 @@ export async function upsertSaved(user: User, resume: ResumeDoc, coverLetter: st
   await runTransaction(db, async tx => {
     const snap = await tx.get(ref);
     if (!snap.exists()) {
-      tx.set(ref, { uid: user.uid, email: user.email ?? '', displayName: user.displayName ?? '', createdAt: Date.now(), cvs: [entry] });
+      tx.set(ref, { uid: user.uid, ...contact(user), createdAt: Date.now(), cvs: [entry] });
       return;
     }
     const cvs = ((snap.data().cvs ?? []) as { id?: string }[]).filter(c => c.id !== resume.id);
@@ -69,12 +69,23 @@ export async function deleteSaved(uid: string, id: string): Promise<void> {
   });
 }
 
+/** Contact fields kept on the profile. Phone and guest accounts have no email; guests have none of them. */
+function contact(user: User) {
+  return { email: user.email ?? '', displayName: user.displayName ?? '', phoneNumber: user.phoneNumber ?? '', guest: user.isAnonymous };
+}
+
 export async function ensureProfile(user: User): Promise<void> {
   const ref = doc(db, 'users', user.uid);
   const snap = await getDoc(ref);
+  const info = contact(user);
   if (!snap.exists()) {
-    await setDoc(ref, { uid: user.uid, email: user.email ?? '', displayName: user.displayName ?? '', createdAt: Date.now(), cvs: [] });
+    await setDoc(ref, { uid: user.uid, ...info, createdAt: Date.now(), cvs: [] });
+    return;
   }
+  // A guest who added Google, phone or email keeps the same profile: bring its contact fields up to date.
+  const data = snap.data();
+  const changed = Object.fromEntries(Object.entries(info).filter(([k, v]) => (v || k === 'guest') && data[k] !== v));
+  if (Object.keys(changed).length) await setDoc(ref, changed, { merge: true });
 }
 
 export function useUser() {
