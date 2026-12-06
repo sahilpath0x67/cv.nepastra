@@ -17,7 +17,9 @@ Clean templates, review checks that explain themselves, and AI that isn't allowe
 
 </div>
 
-![The editor with a live A4 preview](docs/screenshots/editor.png)
+![The home page: real resume pages, one clear call to action](docs/screenshots/home.png)
+
+![The editor with a live A4 preview; click any part of the page to edit it](docs/screenshots/editor.png)
 
 ## Why it's different
 
@@ -28,9 +30,21 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 - **You stay in control.** Nothing the AI writes reaches your resume until you approve it, and every change can be undone.
 - **Works without an account or AI.** Editing, review, job matching and export all run in the browser.
 
+## Pages
+
+| Path | What it is |
+| --- | --- |
+| `/`, `/ne`, `/hi` | Home page in English, Nepali and Hindi. Server-rendered, with hreflang alternates, FAQ and WebApplication structured data. The product pictures are real resume pages rendered by the app (`components/site/Sheet.tsx`). |
+| `/templates`, `/ne/templates`, `/hi/templates` | Gallery of all twelve templates. Each card opens the builder with that template (`/builder?template=modern`). |
+| `/builder` | The resume builder (client-side app). `?template=<id>` preselects a template (with Undo) and `?lang=ne\|hi` sets the interface language on arrival. `noindex`: the home page is the page to rank. |
+| `/auth` | Sign in, create an account, reset password. `noindex`. |
+| `/privacy` | Plain-language privacy policy (also the URL for the Google OAuth consent screen). |
+
 ## Features
 
-- **Editor**: profile, experience, education, projects, skills, and a **More** section for certifications, languages and interests. A progress card shows which essentials are still missing and links to the next step. Autosaves to the browser; signed-in users can sync copies to their account.
+- **Editor**: profile, experience, education, projects, skills, and a **More** section for certifications, languages and interests. A progress card shows which essentials are still missing and links to the next step. "I currently work here" fills the end date in the resume's language. Autosaves to the browser; signed-in users can sync copies to their account.
+- **Click to edit**: click any part of the live page (a job, the summary, skills) and the editor opens that section with the entry expanded.
+- **Quiet first run**: a blank resume shows one welcome message and no warning badges; Review starts counting once there's something to review.
 - **Twelve templates** grouped by use (traditional, modern, technical, early career, creative), chosen from a gallery opened beside the preview. Nine are one column; Split, Timeline and Sidebar place content side by side, which some job portals read out of order, and the gallery and Review say so. No template is claimed to guarantee a shortlist. Three typefaces, three sizes, any accent colour. Live A4 preview with page-break markers that match the printed output.
 - **Languages**: the interface is in English, Nepali or Hindi. Each resume also has its own **resume language** (Design), which sets the printed headings, the page's `lang` attribute and the language AI drafts are written in. Changing the interface language never changes the resume. Resume typefaces fall back to Noto Serif/Sans Devanagari, and the Word export sets a Devanagari font for complex script.
 - **Layout**: drag the divider between editor and preview (arrow keys work too), hide either pane, or switch to compact spacing from the Layout menu. All of it is remembered in the browser and can be reset.
@@ -57,6 +71,8 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 | ![Review findings grouped by severity, each with a fix and a dismiss option](docs/screenshots/review.png) | ![Keyword coverage with an explanation for a missing term](docs/screenshots/job-match.png) |
 
 ![Design options in the dark theme](docs/screenshots/design-dark.png)
+
+![Sign in: Google or email, with a real resume page beside the form](docs/screenshots/sign-in.png)
 
 <p align="center">
   <img src="docs/screenshots/mobile-editor.png" alt="Editor on a phone" width="250" />
@@ -106,14 +122,31 @@ Everything except the AI tools works without an API key.
 | `GEMINI_MODELS` | no | Comma-separated model list, tried in order on quota/availability errors. The built-in fallbacks are always added after it: `gemini-2.5-flash`, `gemini-flash-latest`, `gemini-2.5-flash-lite`, `gemini-flash-lite-latest`. The older single-model `GEMINI_MODEL` is still read if `GEMINI_MODELS` isn't set. |
 | `AI_DAILY_LIMIT` | no | AI requests per IP per day (default 40). Also capped at 6 per minute. |
 | `NEXT_PUBLIC_URL` | no | Canonical site URL for metadata, sitemap, robots. |
+| `NEXT_PUBLIC_GA_ID` | no | Google Analytics 4 measurement ID (`G-…`). Empty: no analytics. |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | no | Search Console "HTML tag" token. Not needed with DNS verification. |
+| `NEXT_PUBLIC_BING_SITE_VERIFICATION` | no | Bing Webmaster Tools token. |
+| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | no | Set to `cv.nepastra.com` to serve Google sign-in from this domain (see below). |
 | `NEXT_PUBLIC_FIREBASE_*` | no | Overrides the built-in Firebase web config (`resume-ananta` project). |
+
+`NEXT_PUBLIC_*` values are inlined at build time. The Docker build ignores `.env` files, so pass them as build arguments (`docker build --build-arg NEXT_PUBLIC_GA_ID=G-…`) or set the fallbacks in `src/lib/site.ts`.
 
 ### Firebase
 
 - Saved resumes live in `users/{uid}.cvs`, the same place the previous version stored them, so existing saves still load (they are migrated on read).
 - Deploy the included rules so users can only touch their own document: `firebase deploy --only firestore:rules`.
-- For Google sign-in on the live domain, add it under Firebase Console → Authentication → Settings → Authorized domains.
+- **Google sign-in needs the live domain authorised.** Firebase Console → Authentication → Settings → Authorized domains → add `cv.nepastra.com`. Without it every Google sign-in on the site fails with `auth/unauthorized-domain` (the sign-in page says Google sign-in isn't turned on, and the console names the domain to add). Also check Authentication → Sign-in method → Google is enabled.
+- Optional, recommended: serve the sign-in handler from this domain, so Google's screen says "continue to cv.nepastra.com" instead of `resume-ananta.firebaseapp.com`. `next.config.mjs` already proxies `/__/auth/*`. Add `https://cv.nepastra.com/__/auth/handler` to the OAuth client's Authorized redirect URIs (Google Cloud Console → APIs & Services → Credentials → the "Web client (auto created by Google Service)"), then build with `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=cv.nepastra.com`.
+- Sign-in uses a popup and falls back to a full-page redirect when the browser blocks popups. In-app browsers (Facebook, Instagram, LinkedIn, TikTok, Android WebViews), where Google refuses sign-in, get a notice with a copy-link button.
 - The Firebase web config in `src/lib/firebase.ts` is public by design; access is controlled by `firestore.rules`.
+
+## Search and analytics setup
+
+1. **Search Console**: [search.google.com/search-console](https://search.google.com/search-console) → Add property → **Domain** → `cv.nepastra.com` → add the TXT record it shows in Cloudflare DNS → Verify. (Or use a URL-prefix property with the HTML tag, via `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`.)
+2. **Sitemap**: in Search Console → Sitemaps → submit `https://cv.nepastra.com/sitemap.xml`. It lists the home and templates pages in all three languages with hreflang alternates, plus the privacy page.
+3. **Indexing**: URL Inspection → `https://cv.nepastra.com/` → Request indexing; repeat for `/ne`, `/hi` and `/templates`. Pages → "Why pages aren't indexed" should list `/builder` and `/auth` as "Excluded by noindex", which is intended.
+4. **Analytics**: [analytics.google.com](https://analytics.google.com) → Admin → Create property → Web data stream for `https://cv.nepastra.com` → copy the `G-…` measurement ID into `SITE.gaId` (`src/lib/site.ts`) or `NEXT_PUBLIC_GA_ID`. Then link it to Search Console (Admin → Product links). The app sends `export` (format) and `ai_tool` (tool name) events; never resume text.
+5. **Cloudflare**: SSL/TLS → Edge Certificates → **Always Use HTTPS** on. The app also redirects plain-HTTP visits itself (`src/middleware.ts`, using Cloudflare's `CF-Visitor` header).
+6. After content changes to the public pages, bump `UPDATED` in `src/app/sitemap.ts`.
 
 ## Scripts
 
@@ -157,12 +190,20 @@ docker run -p 3000:80 -e GEMINI_API_KEY=your-key nepastra-cv-web   # http://loca
 ```
 src/
   app/
-    page.tsx, layout.tsx      shell, fonts, metadata
-    globals.css               interface design tokens and components (light + dark)
+    page.tsx, ne/, hi/        home page in three languages (server-rendered)
+    templates/, */templates   template gallery
+    builder/page.tsx          the builder (noindex)
+    privacy/page.tsx          privacy policy
+    layout.tsx                fonts, metadata, Organization/WebSite schema, analytics
+    sitemap.ts, robots.ts     search engine files
+    globals.css               design tokens and builder components (light + dark)
+    site.css                  public pages and sign-in screen
     resume.css                printable resume templates (print units, @page rules)
-    auth/page.tsx             sign in / sign up / reset
+    auth/page.tsx             sign in / sign up / reset (components/auth/AuthScreen.tsx)
     api/ai/*/route.ts         polish, tailor, cover-letter, linkedin
+  middleware.ts               plain HTTP → HTTPS behind Cloudflare
   components/
+    site/                     home, templates, header/footer, resume "sheets", copy in lib/site/copy.ts
     Builder.tsx               workspace: state, AI calls, export, cloud sync
     editor/Editor.tsx         left column forms, progress card, section steps
     preview/                  ResumeDocument (pure renderer) and scaled Preview
@@ -175,6 +216,8 @@ src/
     server/                   Gemini REST client, rate limiting, prompts and the guard loop
     export/                   docx, plain text, backup
     cloud.ts, firebase.ts     account storage
+    auth.ts                   Google sign-in (popup, redirect fallback, in-app browser detection)
+    site.ts, site/            site URL, analytics and verification settings; public page copy and samples
 docs/screenshots/             images used in this README
 Dockerfile, .dockerignore     production image (standalone Next.js server)
 Pipelines/azure-pipeline.yml  Azure DevOps: build, push to Docker Hub, deploy to the VPS

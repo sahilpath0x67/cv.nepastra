@@ -1,21 +1,11 @@
-import ClientBuilder from '@/components/ClientBuilder';
+import type { Metadata } from 'next';
+import { Landing } from '@/components/site/Landing';
+import { en } from '@/lib/i18n/en';
+import { en as copy } from '@/lib/site/copy';
+import { HOME_PATHS, localizedMetadata } from '@/lib/site/meta';
 
-const structuredData = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'NepAstra CV',
-  applicationCategory: 'BusinessApplication',
-  operatingSystem: 'Web',
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  publisher: { '@type': 'Organization', name: 'NepAstra Technology Pvt. Ltd.' },
-};
+export const metadata: Metadata = localizedMetadata({ lang: 'en', title: copy.meta.title, description: copy.meta.description, paths: HOME_PATHS });
 
 export default function Home() {
-  return (
-    <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
-      <h1 className="sr-only">NepAstra CV: free resume and CV builder</h1>
-      <ClientBuilder />
-    </>
-  );
+  return <Landing copy={copy} messages={en} alternates={HOME_PATHS} />;
 }

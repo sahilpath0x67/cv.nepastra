@@ -43,6 +43,9 @@ function make(raw: string, year: number, month: number | null, format: string | 
     : { kind: 'date', raw, year, month: null, format, lo: base, hi: base + 11 };
 }
 
+/** True for an end date that means "still here" (Present, Current, हालसम्म, वर्तमान...). */
+export const isPresent = (input: string) => PRESENT.test(asciiDigits(input.trim()));
+
 export function parseDate(input: string): ParsedDate {
   const raw = asciiDigits(input.trim());
   if (!raw) return { kind: 'empty' };

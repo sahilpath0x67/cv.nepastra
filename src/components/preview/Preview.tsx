@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { FIRST_PAGE_FLOW, MM, NEXT_PAGE_FLOW, PAGE_H, PAGE_W, pageLayout, type PageLayout } from '@/lib/resume/pages';
 import { useT } from '@/lib/i18n/I18nProvider';
+import type { Section } from '@/lib/resume/review';
 import type { ResumeDoc } from '@/lib/resume/types';
 import { ResumeDocument } from './ResumeDocument';
 
@@ -14,12 +15,15 @@ export type Zoom = 'width' | 'page' | 'actual';
  * Live A4 preview. Zoom "width" fills the column's width; "page" fits a whole
  * page into the visible area (width and height), which is how page fit is
  * judged; "actual" is 100%. `example` labels the page as sample content.
+ * With `onEdit`, clicking a part of the page opens it in the editor.
  */
-export function Preview({ doc, zoom, onLayout, example = false }: {
+export function Preview({ doc, zoom, onLayout, example = false, onEdit }: {
   doc: ResumeDoc;
   zoom: Zoom;
   onLayout?: (layout: PageLayout) => void;
   example?: boolean;
+  /** Section to open, and the entry id or "field:<name>" to focus. */
+  onEdit?: (section: Section, target?: string) => void;
 }) {
   const t = useT();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -66,14 +70,31 @@ export function Preview({ doc, zoom, onLayout, example = false }: {
     : zoom === 'page' ? Math.min(1, Math.max(0.2, Math.min(byWidth, avail.h / PAGE_H)))
     : Math.min(1.15, Math.max(0.3, byWidth));
   const paperH = Math.max(PAGE_H, height);
+
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    if (!onEdit) return;
+    const target = e.target as HTMLElement;
+    // Links on the page (email, LinkedIn) open the editor here, not the mail app or a new tab.
+    if (target.closest('a')) e.preventDefault();
+    const where = target.closest<HTMLElement>('[data-edit]')?.dataset.edit;
+    if (!where) return;
+    const i = where.indexOf(':');
+    onEdit((i < 0 ? where : where.slice(0, i)) as Section, i < 0 ? undefined : where.slice(i + 1));
+  };
   const breaks = Array.from({ length: pages - 1 }, (_, i) => FIRST_PAGE_FLOW + i * NEXT_PAGE_FLOW);
 
   return (
     <div ref={wrapRef} className="preview-wrap" data-zoom={zoom}>
       <div className="page-holder" style={{ width: PAGE_W * scale, height: paperH * scale }}>
         <div className="page-frame" style={{ width: PAGE_W, transform: `scale(${scale})` }}>
-          <div ref={paperRef} className="page-paper" style={{ minHeight: PAGE_H }}>
-            <ResumeDocument doc={doc} ghost={!example} />
+          <div
+            ref={paperRef}
+            className="page-paper"
+            style={{ minHeight: PAGE_H }}
+            data-editable={onEdit ? '' : undefined}
+            onClick={onEdit ? onClick : undefined}
+          >
+            <ResumeDocument doc={doc} ghost={!example} editable={!!onEdit} />
             {breaks.map((y, i) => (
               <div key={i} className="page-break" style={{ top: y }} aria-hidden="true">
                 <span>{t('preview.pageN', { n: i + 2 })}</span>
@@ -81,7 +102,7 @@ export function Preview({ doc, zoom, onLayout, example = false }: {
             ))}
           </div>
         </div>
-        {example && <span className="example-tag" aria-hidden="true">Example</span>}
+        {example && <span className="example-tag" aria-hidden="true">{t('preview.example')}</span>}
       </div>
     </div>
   );

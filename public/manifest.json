@@ -1,10 +1,10 @@
 {
   "name": "NepAstra CV",
   "short_name": "NepAstra CV",
-  "description": "Resume and CV builder with honest AI editing.",
-  "start_url": "/",
+  "description": "Free resume and CV builder with honest AI editing. English, Nepali and Hindi.",
+  "start_url": "/builder",
   "display": "standalone",
-  "background_color": "#0d0b14",
+  "background_color": "#f5f6f8",
   "theme_color": "#ffffff",
   "icons": [
     {
@@ -36,5 +36,14 @@
     "productivity",
     "business"
   ],
-  "lang": "en"
+  "lang": "en",
+  "id": "/builder",
+  "scope": "/",
+  "shortcuts": [
+    {
+      "name": "Templates",
+      "short_name": "Templates",
+      "url": "/templates"
+    }
+  ]
 }

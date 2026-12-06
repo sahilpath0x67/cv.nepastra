@@ -25,13 +25,29 @@ const ORDER: Partial<Record<TemplateId, Block[]>> = {
   graduate: ['summary', 'education', 'projects', 'experience', 'skills', 'certifications', 'languages', 'interests'],
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * Heading and link tags. Decorative renders (marketing pages, the sign-in
+ * screen) use neutral tags so a sample resume never adds headings or links to
+ * the host page's outline. Every heading class sets its own size and weight,
+ * so the page looks identical either way.
+ */
+type Tags = { H1: 'h1' | 'div'; H2: 'h2' | 'div'; H3: 'h3' | 'div' };
+const REAL: Tags = { H1: 'h1', H2: 'h2', H3: 'h3' };
+const NEUTRAL: Tags = { H1: 'div', H2: 'div', H3: 'div' };
+
+function SectionBlock({ title, children, tags = REAL, edit }: { title: string; children: ReactNode; tags?: Tags; edit?: string }) {
+  const { H2 } = tags;
   return (
-    <section className="cv-section">
-      <h2 className="cv-h">{title}</h2>
+    <section className="cv-section" data-edit={edit}>
+      <H2 className="cv-h">{title}</H2>
       <div>{children}</div>
     </section>
   );
+}
+
+function ContactTitle({ tags, children }: { tags: Tags; children: ReactNode }) {
+  const { H2 } = tags;
+  return <H2 className="cv-h">{children}</H2>;
 }
 
 function Bullets({ text }: { text: string }) {
@@ -47,9 +63,15 @@ function Bullets({ text }: { text: string }) {
 /**
  * The printable resume. Pure: same output on screen, in print and in
  * template thumbnails. `ghost` fills blank name/title with placeholders.
+ * `editable` marks each block with where it is edited ("section" or
+ * "section:target", see Preview's click-to-edit); it adds attributes only.
  */
-export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?: boolean }) {
+export function ResumeDocument({ doc, ghost = false, decorative = false, editable = false }: { doc: ResumeDoc; ghost?: boolean; decorative?: boolean; editable?: boolean }) {
   const { profile: p, design } = doc;
+  const ed = (where: string) => (editable ? where : undefined);
+  const tags = decorative ? NEUTRAL : REAL;
+  const { H1, H3 } = tags;
+  const link = (href: string, text: string) => (decorative ? <span>{text}</span> : <a href={href}>{text}</a>);
   const w = resumeWords(design.lang);
   const sidebar = design.template === 'sidebar';
   const split = design.template === 'split';
@@ -59,11 +81,11 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
     : text);
 
   const contact = [
-    p.email && <a href={`mailto:${p.email}`}>{p.email}</a>,
+    p.email && link(`mailto:${p.email}`, p.email),
     p.phone && <span>{p.phone}</span>,
     p.location && <span>{p.location}</span>,
-    p.linkedin && <a href={hrefFor(p.linkedin)}>{displayUrl(p.linkedin)}</a>,
-    p.website && <a href={hrefFor(p.website)}>{displayUrl(p.website)}</a>,
+    p.linkedin && link(hrefFor(p.linkedin), displayUrl(p.linkedin)),
+    p.website && link(hrefFor(p.website), displayUrl(p.website)),
   ].filter(Boolean);
 
   const jobs = doc.experience.filter(e => e.role || e.org || e.bullets.trim());
@@ -76,7 +98,7 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
 
   const headerText = (
     <>
-      <h1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? w.ghostName : '')}</h1>
+      <H1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? w.ghostName : '')}</H1>
       {(p.title || ghost) && <p className={`cv-title${!p.title ? ' cv-ghost' : ''}`}>{p.title || w.ghostTitle}</p>}
       {!sidebar && contact.length > 0 && (
         <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
@@ -86,32 +108,32 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
   const mono = initials(p.name || (ghost ? w.ghostName : ''));
   // The Photo template sets the photo beside the name. On screen, an empty circle shows where it goes; it never prints.
   const header = design.template === 'bold' ? (
-    <header className="cv-header">
+    <header className="cv-header" data-edit={ed('profile:field:name')}>
       {mono && <span className="cv-mono" aria-hidden="true">{mono}</span>}
       <div className="cv-header-text">{headerText}</div>
     </header>
   ) : design.template === 'photo' ? (
-    <header className="cv-header">
+    <header className="cv-header" data-edit={ed('profile:field:name')}>
       {p.photo ? <img className="cv-photo" src={p.photo} alt="" /> : ghost ? <span className="cv-photo cv-photo-ghost" aria-hidden="true" /> : null}
       <div className="cv-header-text">{headerText}</div>
     </header>
   ) : (
-    <header className="cv-header">{headerText}</header>
+    <header className="cv-header" data-edit={ed('profile:field:name')}>{headerText}</header>
   );
 
   const summary = p.summary.trim() && (
-    <Section title={sidebar ? w.profile : w.summary}>
+    <SectionBlock tags={tags} edit={ed('profile:field:summary')} title={sidebar ? w.profile : w.summary}>
       <p className="cv-summary">{p.summary.trim()}</p>
-    </Section>
+    </SectionBlock>
   );
 
   const experience = jobs.length > 0 && (
-    <Section title={w.experience}>
+    <SectionBlock tags={tags} edit={ed('experience')} title={w.experience}>
       {jobs.map(e => (
-        <div className="cv-entry" key={e.id}>
+        <div className="cv-entry" key={e.id} data-edit={ed(`experience:${e.id}`)}>
           <div className="cv-entry-head">
             <div>
-              <h3 className="cv-entry-title">{e.role || e.org}</h3>
+              <H3 className="cv-entry-title">{e.role || e.org}</H3>
               {(e.role && e.org) || e.location ? (
                 <p className="cv-entry-sub">{[e.role ? e.org : '', e.location].filter(Boolean).join(', ')}</p>
               ) : null}
@@ -121,30 +143,30 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
           <Bullets text={e.bullets} />
         </div>
       ))}
-    </Section>
+    </SectionBlock>
   );
 
   const projectSection = projects.length > 0 && (
-    <Section title={w.projects}>
+    <SectionBlock tags={tags} edit={ed('projects')} title={w.projects}>
       {projects.map(x => (
-        <div className="cv-entry" key={x.id}>
+        <div className="cv-entry" key={x.id} data-edit={ed(`projects:${x.id}`)}>
           <div className="cv-entry-head">
-            <h3 className="cv-entry-title">{x.name}</h3>
-            {x.link && <p className="cv-date cv-link"><a href={hrefFor(x.link)}>{displayUrl(x.link)}</a></p>}
+            <H3 className="cv-entry-title">{x.name}</H3>
+            {x.link && <p className="cv-date cv-link">{link(hrefFor(x.link), displayUrl(x.link))}</p>}
           </div>
           <Bullets text={x.bullets} />
         </div>
       ))}
-    </Section>
+    </SectionBlock>
   );
 
   const education = schools.length > 0 && (
-    <Section title={w.education}>
+    <SectionBlock tags={tags} edit={ed('education')} title={w.education}>
       {schools.map(e => (
-        <div className="cv-entry" key={e.id}>
+        <div className="cv-entry" key={e.id} data-edit={ed(`education:${e.id}`)}>
           <div className="cv-entry-head">
             <div>
-              <h3 className="cv-entry-title">{e.degree || e.school}</h3>
+              <H3 className="cv-entry-title">{e.degree || e.school}</H3>
               {(e.degree && e.school) || e.location ? (
                 <p className="cv-entry-sub">{[e.degree ? e.school : '', e.location].filter(Boolean).join(', ')}</p>
               ) : null}
@@ -154,11 +176,11 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
           {lines(e.details).map((d, i) => <p className="cv-details" key={i}>{d}</p>)}
         </div>
       ))}
-    </Section>
+    </SectionBlock>
   );
 
   const skills = groups.length > 0 && (
-    <Section title={w.skills}>
+    <SectionBlock tags={tags} edit={ed('skills:field:skills')} title={w.skills}>
       <div className="cv-skills">
         {groups.map((g, i) => (
           <p key={i}>
@@ -167,27 +189,27 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
           </p>
         ))}
       </div>
-    </Section>
+    </SectionBlock>
   );
 
   const certifications = certs.length > 0 && (
-    <Section title={w.certifications}>
+    <SectionBlock tags={tags} edit={ed('more:field:certifications')} title={w.certifications}>
       <ul className={sidebar || split ? 'cv-plain-list' : 'cv-bullets'}>{certs.map((c, i) => <li key={i}>{c}</li>)}</ul>
-    </Section>
+    </SectionBlock>
   );
 
   const langSection = languages.length > 0 && (
-    <Section title={w.languages}>
+    <SectionBlock tags={tags} edit={ed('more:field:languages')} title={w.languages}>
       {sidebar || split
         ? <ul className="cv-plain-list">{languages.map((l, i) => <li key={i}>{l}</li>)}</ul>
         : <p className="cv-inline">{languages.join(', ')}</p>}
-    </Section>
+    </SectionBlock>
   );
 
   const interestSection = interests.length > 0 && (
-    <Section title={w.interests}>
+    <SectionBlock tags={tags} edit={ed('more:field:interests')} title={w.interests}>
       <p className="cv-inline">{interests.join(', ')}</p>
-    </Section>
+    </SectionBlock>
   );
 
   const style = { '--cv-accent': design.accent } as CSSProperties;
@@ -224,8 +246,8 @@ export function ResumeDocument({ doc, ghost = false }: { doc: ResumeDoc; ghost?:
         <aside className="cv-aside">
           {p.photo && <img className="cv-photo" src={p.photo} alt="" />}
           {contact.length > 0 && (
-            <section className="cv-section">
-              <h2 className="cv-h">{w.contact}</h2>
+            <section className="cv-section" data-edit={ed('profile:field:email')}>
+              <ContactTitle tags={tags}>{w.contact}</ContactTitle>
               <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
             </section>
           )}

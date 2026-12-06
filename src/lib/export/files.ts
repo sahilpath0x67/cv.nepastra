@@ -16,7 +16,9 @@ export function saveBlob(blob: Blob, filename: string) {
 
 export function fileBase(doc: ResumeDoc, suffix = 'Resume'): string {
   const name = doc.profile.name.trim() || doc.label.trim() || 'Resume';
-  return `${name.replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '_')}_${suffix}`;
+  // \p{M} keeps combining marks: Devanagari vowel signs (सीता, not सत) and accents.
+  const safe = name.replace(/[^\p{L}\p{M}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '_');
+  return `${safe || 'Resume'}_${suffix}`;
 }
 
 /* ── Plain text ─────────────────────────────────────────────────────────── */
