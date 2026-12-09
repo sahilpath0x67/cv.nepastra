@@ -31,12 +31,17 @@ function LanguageLinks({ current, alternates }: { current: LocaleId; alternates:
   );
 }
 
-export function SiteHeader({ copy, alternates }: { copy: SiteCopy; alternates: Alternates }) {
+export function SiteHeader({ copy, alternates, followHero = false }: {
+  copy: SiteCopy;
+  alternates: Alternates;
+  /** Home page: on phones the header's call to action appears only after the hero's own buttons scroll away. */
+  followHero?: boolean;
+}) {
   const { nav } = copy;
   const home = homeHref(copy.lang);
   const anchor = (id: string) => `${home === '/' ? '' : home}/#${id}`;
   return (
-    <header className="site-header">
+    <header className="site-header" data-follow={followHero ? '' : undefined}>
       <div className="container site-header-row">
         <Brand href={home} />
         <nav className="site-nav" aria-label={nav.label}>

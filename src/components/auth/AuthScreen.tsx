@@ -608,7 +608,8 @@ export function AuthScreen() {
             {t.list('auth.points').map(point => <li key={point}><Icon name="check" size={16} strokeWidth={2.25} /><span>{point}</span></li>)}
           </ul>
           <div className="auth-stage" aria-hidden="true">
-            <Sheet doc={sampleFor('modern')} className="auth-sheet" />
+            <Sheet doc={sampleFor('pastel')} className="auth-sheet auth-sheet-back" />
+            <Sheet doc={sampleFor('aurora')} className="auth-sheet auth-sheet-front" />
             <div className="auth-sync"><span className="save-dot" />{t('top.synced')}</div>
           </div>
         </div>

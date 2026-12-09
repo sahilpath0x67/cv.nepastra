@@ -4,10 +4,11 @@ import { displayUrl, hrefFor, lines, list, period, skillGroups } from '@/lib/res
 import type { ResumeDoc, TemplateId } from '@/lib/resume/types';
 
 type Block = 'summary' | 'experience' | 'projects' | 'education' | 'skills' | 'certifications' | 'languages' | 'interests';
+type ContactKind = 'email' | 'phone' | 'location' | 'linkedin' | 'website';
 
 const DEFAULT_ORDER: Block[] = ['summary', 'experience', 'projects', 'education', 'skills', 'certifications', 'languages', 'interests'];
 
-/** First letter of the first and last word, for the Bold template's monogram. */
+/** First letter of the first and last word, for Spotlight's monogram when there's no photo. */
 function initials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (!words.length) return '';
@@ -24,6 +25,9 @@ const ORDER: Partial<Record<TemplateId, Block[]>> = {
   technical: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'languages', 'interests'],
   graduate: ['summary', 'education', 'projects', 'experience', 'skills', 'certifications', 'languages', 'interests'],
 };
+
+/** Templates with a side column for contact and reference details. */
+const SIDE_COLUMN: TemplateId[] = ['sidebar', 'spotlight'];
 
 /**
  * Heading and link tags. Decorative renders (marketing pages, the sign-in
@@ -43,11 +47,6 @@ function SectionBlock({ title, children, tags = REAL, edit }: { title: string; c
       <div>{children}</div>
     </section>
   );
-}
-
-function ContactTitle({ tags, children }: { tags: Tags; children: ReactNode }) {
-  const { H2 } = tags;
-  return <H2 className="cv-h">{children}</H2>;
 }
 
 function Bullets({ text }: { text: string }) {
@@ -73,24 +72,30 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
   const { H1, H3 } = tags;
   const link = (href: string, text: string) => (decorative ? <span>{text}</span> : <a href={href}>{text}</a>);
   const w = resumeWords(design.lang);
-  const sidebar = design.template === 'sidebar';
-  const split = design.template === 'split';
-  // In Timeline's narrow date column, keep each date whole so a line can only break after the dash.
-  const dates = (text: string) => (design.template === 'timeline'
-    ? text.split(' – ').map(part => part.replace(/ /g, '\u00a0')).join('\u00a0– ')
-    : text);
+  const tpl = design.template;
+  const side = SIDE_COLUMN.includes(tpl);
+  const split = tpl === 'split';
+  /** Lists in a narrow column read better one item per line. */
+  const narrowLists = side || split;
 
-  const contact = [
-    // Decorative pages split the address with a tag so it isn't a literal email in the HTML: Cloudflare's
-    // email obfuscation would otherwise rewrite it to "[email protected]" and add a render-blocking script.
-    p.email && (decorative
-      ? <span>{p.email.split('@')[0]}<span>@</span>{p.email.split('@').slice(1).join('@')}</span>
-      : link(`mailto:${p.email}`, p.email)),
-    p.phone && <span>{p.phone}</span>,
-    p.location && <span>{p.location}</span>,
-    p.linkedin && link(hrefFor(p.linkedin), displayUrl(p.linkedin)),
-    p.website && link(hrefFor(p.website), displayUrl(p.website)),
-  ].filter(Boolean);
+  const contact: { k: ContactKind; node: ReactNode }[] = [];
+  // Decorative pages split the address with a tag so it isn't a literal email in the HTML: Cloudflare's
+  // email obfuscation would otherwise rewrite it to "[email protected]" and add a render-blocking script.
+  if (p.email) {
+    contact.push({
+      k: 'email',
+      node: decorative
+        ? <span>{p.email.split('@')[0]}<span>@</span>{p.email.split('@').slice(1).join('@')}</span>
+        : link(`mailto:${p.email}`, p.email),
+    });
+  }
+  if (p.phone) contact.push({ k: 'phone', node: <span>{p.phone}</span> });
+  if (p.location) contact.push({ k: 'location', node: <span>{p.location}</span> });
+  if (p.linkedin) contact.push({ k: 'linkedin', node: link(hrefFor(p.linkedin), displayUrl(p.linkedin)) });
+  if (p.website) contact.push({ k: 'website', node: link(hrefFor(p.website), displayUrl(p.website)) });
+  const contactList = contact.length > 0 && (
+    <ul className="cv-contact">{contact.map(c => <li key={c.k} data-k={c.k}>{c.node}</li>)}</ul>
+  );
 
   const jobs = doc.experience.filter(e => e.role || e.org || e.bullets.trim());
   const schools = doc.education.filter(e => e.degree || e.school);
@@ -100,33 +105,20 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
   const languages = list(doc.languages);
   const interests = list(doc.interests);
 
-  const headerText = (
-    <>
-      <H1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? w.ghostName : '')}</H1>
-      {(p.title || ghost) && <p className={`cv-title${!p.title ? ' cv-ghost' : ''}`}>{p.title || w.ghostTitle}</p>}
-      {!sidebar && contact.length > 0 && (
-        <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
-      )}
-    </>
-  );
-  const mono = initials(p.name || (ghost ? w.ghostName : ''));
-  // The Photo template sets the photo beside the name. On screen, an empty circle shows where it goes; it never prints.
-  const header = design.template === 'bold' ? (
+  const header = (
     <header className="cv-header" data-edit={ed('profile:field:name')}>
-      {mono && <span className="cv-mono" aria-hidden="true">{mono}</span>}
-      <div className="cv-header-text">{headerText}</div>
+      {/* The Photo template sets the photo beside the name. On screen, an empty circle shows where it goes; it never prints. */}
+      {tpl === 'photo' && (p.photo ? <img className="cv-photo" src={p.photo} alt="" /> : ghost ? <span className="cv-photo cv-photo-ghost" aria-hidden="true" /> : null)}
+      <div className="cv-header-text">
+        <H1 className={`cv-name${!p.name && ghost ? ' cv-ghost' : ''}`}>{p.name || (ghost ? w.ghostName : '')}</H1>
+        {(p.title || ghost) && <p className={`cv-title${!p.title ? ' cv-ghost' : ''}`}>{p.title || w.ghostTitle}</p>}
+        {!side && contactList}
+      </div>
     </header>
-  ) : design.template === 'photo' ? (
-    <header className="cv-header" data-edit={ed('profile:field:name')}>
-      {p.photo ? <img className="cv-photo" src={p.photo} alt="" /> : ghost ? <span className="cv-photo cv-photo-ghost" aria-hidden="true" /> : null}
-      <div className="cv-header-text">{headerText}</div>
-    </header>
-  ) : (
-    <header className="cv-header" data-edit={ed('profile:field:name')}>{headerText}</header>
   );
 
   const summary = p.summary.trim() && (
-    <SectionBlock tags={tags} edit={ed('profile:field:summary')} title={sidebar ? w.profile : w.summary}>
+    <SectionBlock tags={tags} edit={ed('profile:field:summary')} title={side ? w.profile : w.summary}>
       <p className="cv-summary">{p.summary.trim()}</p>
     </SectionBlock>
   );
@@ -142,7 +134,7 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
                 <p className="cv-entry-sub">{[e.role ? e.org : '', e.location].filter(Boolean).join(', ')}</p>
               ) : null}
             </div>
-            {period(e.start, e.end) && <p className="cv-date">{dates(period(e.start, e.end))}</p>}
+            {period(e.start, e.end) && <p className="cv-date">{period(e.start, e.end)}</p>}
           </div>
           <Bullets text={e.bullets} />
         </div>
@@ -175,7 +167,7 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
                 <p className="cv-entry-sub">{[e.degree ? e.school : '', e.location].filter(Boolean).join(', ')}</p>
               ) : null}
             </div>
-            {period(e.start, e.end) && <p className="cv-date">{dates(period(e.start, e.end))}</p>}
+            {period(e.start, e.end) && <p className="cv-date">{period(e.start, e.end)}</p>}
           </div>
           {lines(e.details).map((d, i) => <p className="cv-details" key={i}>{d}</p>)}
         </div>
@@ -183,13 +175,22 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
     </SectionBlock>
   );
 
+  // Each skill is its own element so templates can set them as pills. The comma stays in the
+  // text (inside the item, hidden by pill templates), so copied and extracted text still reads "a, b, c".
   const skills = groups.length > 0 && (
     <SectionBlock tags={tags} edit={ed('skills:field:skills')} title={w.skills}>
       <div className="cv-skills">
         {groups.map((g, i) => (
-          <p key={i}>
-            {g.label && <span className="cv-skill-label">{g.label}{sidebar || split ? '' : ': '}</span>}
-            <span>{g.items.join(', ')}</span>
+          <p className="cv-skill-row" key={i}>
+            {g.label && <><span className="cv-skill-label">{g.label}<span className="cv-colon">:</span></span>{' '}</>}
+            <span className="cv-skill-items">
+              {g.items.map((s, j) => (
+                <Fragment key={j}>
+                  <span className="cv-skill">{s}{j < g.items.length - 1 && <span className="cv-sep">,</span>}</span>
+                  {j < g.items.length - 1 && ' '}
+                </Fragment>
+              ))}
+            </span>
           </p>
         ))}
       </div>
@@ -198,13 +199,13 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
 
   const certifications = certs.length > 0 && (
     <SectionBlock tags={tags} edit={ed('more:field:certifications')} title={w.certifications}>
-      <ul className={sidebar || split ? 'cv-plain-list' : 'cv-bullets'}>{certs.map((c, i) => <li key={i}>{c}</li>)}</ul>
+      <ul className={narrowLists ? 'cv-plain-list' : 'cv-bullets'}>{certs.map((c, i) => <li key={i}>{c}</li>)}</ul>
     </SectionBlock>
   );
 
   const langSection = languages.length > 0 && (
     <SectionBlock tags={tags} edit={ed('more:field:languages')} title={w.languages}>
-      {sidebar || split
+      {narrowLists
         ? <ul className="cv-plain-list">{languages.map((l, i) => <li key={i}>{l}</li>)}</ul>
         : <p className="cv-inline">{languages.join(', ')}</p>}
     </SectionBlock>
@@ -217,7 +218,7 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
   );
 
   const style = { '--cv-accent': design.accent } as CSSProperties;
-  const className = `cv cv--${design.template}`;
+  const className = `cv cv--${tpl}`;
   // lang drives Devanagari line height and font fallback (resume.css), hyphenation, and screen-reader pronunciation.
   const attrs = { className, lang: w.tag, 'data-font': design.font, 'data-size': design.size, style };
 
@@ -244,15 +245,17 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
     );
   }
 
-  if (sidebar) {
+  if (side) {
+    // Spotlight always has a portrait spot: the photo, or initials when there's none.
+    const mono = tpl === 'spotlight' && !p.photo ? initials(p.name || (ghost ? w.ghostName : '')) : '';
     return (
       <article {...attrs}>
         <aside className="cv-aside">
-          {p.photo && <img className="cv-photo" src={p.photo} alt="" />}
-          {contact.length > 0 && (
-            <section className="cv-section" data-edit={ed('profile:field:email')}>
-              <ContactTitle tags={tags}>{w.contact}</ContactTitle>
-              <ul className="cv-contact">{contact.map((c, i) => <li key={i}>{c}</li>)}</ul>
+          {p.photo ? <img className="cv-photo" src={p.photo} alt="" /> : mono ? <span className="cv-mono" aria-hidden="true">{mono}</span> : null}
+          {contactList && (
+            <section className="cv-section cv-section-contact" data-edit={ed('profile:field:email')}>
+              <tags.H2 className="cv-h">{w.contact}</tags.H2>
+              {contactList}
             </section>
           )}
           {skills}
@@ -277,7 +280,7 @@ export function ResumeDocument({ doc, ghost = false, decorative = false, editabl
   return (
     <article {...attrs}>
       {header}
-      {(ORDER[design.template] ?? DEFAULT_ORDER).map(key => <Fragment key={key}>{blocks[key]}</Fragment>)}
+      {(ORDER[tpl] ?? DEFAULT_ORDER).map(key => <Fragment key={key}>{blocks[key]}</Fragment>)}
     </article>
   );
 }

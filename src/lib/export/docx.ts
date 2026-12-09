@@ -10,7 +10,7 @@ import { fileBase, saveBlob } from './files';
  * text in order and the file stays easy to edit.
  */
 
-const FONT: Record<ResumeDoc['design']['font'], string> = { serif: 'Georgia', sans: 'Calibri', garamond: 'Garamond' };
+const FONT: Record<ResumeDoc['design']['font'], string> = { serif: 'Georgia', sans: 'Calibri', figtree: 'Calibri', garamond: 'Garamond' };
 /** Word treats Devanagari as a complex script and uses the `cs` font for it. Nirmala UI ships with Windows 8 and later; Word substitutes elsewhere. */
 const DEVANAGARI_FONT = 'Nirmala UI';
 const fontFor = (doc: ResumeDoc) => {
