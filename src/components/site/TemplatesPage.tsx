@@ -35,7 +35,7 @@ export function TemplatesPage({ copy, messages, alternates }: { copy: SiteCopy; 
             <section key={group} className="section section-compact" aria-labelledby={`group-${group}`}>
               <div className="container">
                 <h2 id={`group-${group}`} className="group-h">{page.groups[group]}</h2>
-                <ul className="tcard-grid tcard-grid-lg">
+                <ul className="tcard-grid">
                   {ids.map(id => <TemplateCard key={id} id={id} copy={copy} messages={messages} />)}
                 </ul>
               </div>

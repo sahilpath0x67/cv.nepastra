@@ -19,7 +19,7 @@ import { isLocale, LOCALES } from '@/lib/i18n/locales';
 import { errorText, issueTexts } from '@/lib/i18n/text';
 import { coachActions, coachStatus, PATH_IDS, type CoachGo, type PathId } from '@/lib/resume/coach';
 import { matchJob } from '@/lib/resume/match';
-import { emptyDoc, forAI, isBlank, lines, matchableText, sampleDoc, TEMPLATES, uid } from '@/lib/resume/model';
+import { emptyDoc, forAI, isBlank, lines, matchableText, SAMPLE_PHOTO, sampleDoc, templateId, TEMPLATES, uid, withTemplate } from '@/lib/resume/model';
 import { DEFAULT_LAYOUT, pageFit, type PageLayout } from '@/lib/resume/pages';
 import { resumeProgress, sectionProgress } from '@/lib/resume/progress';
 import { resumeWords } from '@/lib/resume/headings';
@@ -209,11 +209,11 @@ function Builder() {
     const lang = params.get('lang');
     const template = params.get('template');
     if (isLocale(lang) && lang !== locale) setLocale(lang);
-    const info = TEMPLATES.find(x => x.id === template);
-    if (info && info.id !== ws.doc.design.template) {
+    const id = templateId(template);
+    if (id && id !== ws.doc.design.template) {
       ws.checkpoint();
-      ws.setDesign({ template: info.id });
-      setArrivalToast({ template: info.id, lang: isLocale(lang) ? lang : locale });
+      ws.setDesign(withTemplate(ws.doc.design, id));
+      setArrivalToast({ template: id, lang: isLocale(lang) ? lang : locale });
     }
     if (lang !== null || template !== null) {
       params.delete('lang');
@@ -423,7 +423,8 @@ function Builder() {
   /** Layout-only change from the Coach (template or text size). Content is never touched; one click undoes it. */
   const changeDesign = (patch: Partial<Design>, label: string) => {
     ws.checkpoint();
-    ws.setDesign(patch);
+    const { template, ...rest } = patch;
+    ws.setDesign(template ? { ...withTemplate(doc.design, template), ...rest } : rest);
     toast(t('design.switched', { name: label }), { action: { label: t('common.undo'), run: ws.undo } });
   };
 
@@ -611,7 +612,12 @@ function Builder() {
   const openTemplates = () => setTemplatesOpen(true);
   const startWithName = () => coachGo({ to: 'edit', section: 'profile', target: 'field:name' });
   const showExample = exampleMode === 'on' || (exampleMode === 'auto' && blank);
-  const exampleDoc = useMemo(() => ({ ...sampleDoc(), design: doc.design }), [doc.design]);
+  const exampleDoc = useMemo(() => {
+    const sample = sampleDoc();
+    // Photo templates show a drawn portrait in the example, so the layout reads as it will with a photo.
+    const photo = TEMPLATES.find(x => x.id === doc.design.template)?.photo ? SAMPLE_PHOTO : '';
+    return { ...sample, profile: { ...sample.profile, photo }, design: doc.design };
+  }, [doc.design]);
   const templateName = t(`templates.${doc.design.template}.label`);
   const canPolish = !!doc.profile.summary.trim() || doc.experience.some(e => lines(e.bullets).length > 0);
   const isGuest = !!user?.isAnonymous;
@@ -989,7 +995,7 @@ function Builder() {
       {templatesOpen && (
         <TemplateDialog
           doc={doc}
-          onPick={id => ws.setDesign({ template: id })}
+          onPick={id => ws.setDesign(withTemplate(doc.design, id))}
           onCheckpoint={ws.checkpoint}
           onClose={() => setTemplatesOpen(false)}
         />

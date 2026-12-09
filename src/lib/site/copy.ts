@@ -1,5 +1,6 @@
 import type { IconName } from '@/components/ui/Icon';
 import type { LocaleId } from '@/lib/i18n/core';
+import { TEMPLATES, type TemplateGroup } from '@/lib/resume/model';
 
 /**
  * Words on the public pages (landing, templates). Server-rendered, so search
@@ -8,6 +9,7 @@ import type { LocaleId } from '@/lib/i18n/core';
  *
  * Copy rules: say what the product does, with specifics; no claims we can't
  * back (no "ATS score", no hiring promises, no invented numbers).
+ * {n} is the number of templates, filled in below in each language's digits.
  */
 export interface SiteCopy {
   lang: LocaleId;
@@ -17,7 +19,8 @@ export interface SiteCopy {
   home: string;
   meta: { title: string; description: string; templatesTitle: string; templatesDescription: string };
   nav: { label: string; templates: string; how: string; faq: string; signIn: string; cta: string; continue: string; menu: string; theme: string };
-  hero: { title: string; lead: string; cta: string; secondary: string; facts: string[]; visualLabel: string };
+  /** `mixed`: the colour choice that shows each sample page in its template's own colour. */
+  hero: { title: string; lead: string; cta: string; secondary: string; facts: string[]; visualLabel: string; mixed: string };
   /** The floating Review card in the hero: real finding text from the builder. */
   finding: { label: string; title: string; why: string; fix: string };
   how: { title: string; steps: { title: string; body: string }[] };
@@ -26,18 +29,18 @@ export interface SiteCopy {
   faq: { title: string; items: { q: string; a: string }[] };
   final: { title: string; lead: string; cta: string };
   footer: { tagline: string; product: string; builder: string; templates: string; privacy: string; signIn: string; languages: string; rights: string };
-  templatesPage: { title: string; lead: string; groups: Record<'traditional' | 'modern' | 'technical' | 'early' | 'creative', string>; columnsNote: string };
+  templatesPage: { title: string; lead: string; groups: Record<TemplateGroup, string>; columnsNote: string };
 }
 
-export const en: SiteCopy = {
+const en: SiteCopy = {
   lang: 'en',
   tag: 'en',
   home: '/',
   meta: {
     title: 'Free Resume Builder with PDF and Word Export | NepAstra CV',
     description:
-      'Make a professional resume or CV for free, no sign-up. 12 printable templates, specific review checks, and AI editing that never invents facts. English, Nepali and Hindi.',
-    templatesTitle: 'Resume Templates: 12 Free, Printable A4 Designs',
+      'Make a professional resume or CV for free, no sign-up. {n} printable templates, specific review checks, and AI editing that never invents facts. English, Nepali and Hindi.',
+    templatesTitle: 'Resume Templates: {n} Free, Printable A4 Designs',
     templatesDescription:
       'Free resume and CV templates for job portals, email and print: Standard, Modern, Technical, Graduate, Executive and more. Every template prints on A4 exactly as shown.',
   },
@@ -49,7 +52,8 @@ export const en: SiteCopy = {
     cta: 'Build my resume',
     secondary: 'Browse templates',
     facts: ['Free, no sign-up', 'English, नेपाली, हिन्दी', 'PDF and Word export'],
-    visualLabel: 'Two example resumes made with NepAstra CV, with a Review suggestion beside them',
+    visualLabel: 'Example resumes made with NepAstra CV, in five templates',
+    mixed: 'Each template’s own colour',
   },
   finding: {
     label: 'Review',
@@ -66,9 +70,9 @@ export const en: SiteCopy = {
     ],
   },
   templates: {
-    title: '12 free templates',
+    title: '{n} free templates',
     lead: 'One column for job portals, two columns for email and print.',
-    all: 'See all 12 templates',
+    all: 'See all {n} templates',
     use: 'Use {name}',
     oneColumn: 'One column',
     columns: 'Two columns',
@@ -110,21 +114,21 @@ export const en: SiteCopy = {
   },
   templatesPage: {
     title: 'Resume templates',
-    lead: 'Twelve free A4 templates. Pick one now and switch any time; your content stays the same.',
-    groups: { traditional: 'Traditional', modern: 'Modern', technical: 'Technical', early: 'Early career', creative: 'Creative' },
+    lead: '{n} free A4 templates. Pick one now and switch any time; your content stays the same.',
+    groups: { classic: 'Classic', modern: 'Modern', colorful: 'Colourful', photo: 'With photo' },
     columnsNote: 'Two-column layouts look good in print and email, but some job portals read them out of order. For portal uploads, a one-column template is the safer choice.',
   },
 };
 
-export const ne: SiteCopy = {
+const ne: SiteCopy = {
   lang: 'ne',
   tag: 'ne-NP',
   home: '/ne',
   meta: {
     title: 'निःशुल्क रिजुमे र CV बनाउने, PDF र Word मा | NepAstra CV',
     description:
-      'खाता नबनाई निःशुल्क व्यावसायिक रिजुमे वा CV बनाउनुहोस्। १२ टेम्प्लेट, स्पष्ट सुझाव, र तथ्य नबनाउने AI। नेपाली, अंग्रेजी र हिन्दीमा। PDF र Word मा डाउनलोड।',
-    templatesTitle: 'रिजुमे टेम्प्लेट: १२ निःशुल्क A4 डिजाइन',
+      'खाता नबनाई निःशुल्क व्यावसायिक रिजुमे वा CV बनाउनुहोस्। {n} टेम्प्लेट, स्पष्ट सुझाव, र तथ्य नबनाउने AI। नेपाली, अंग्रेजी र हिन्दीमा। PDF र Word मा डाउनलोड।',
+    templatesTitle: 'रिजुमे टेम्प्लेट: {n} निःशुल्क A4 डिजाइन',
     templatesDescription: 'जागिर पोर्टल, इमेल र छपाइका लागि निःशुल्क रिजुमे र CV टेम्प्लेट। हरेक टेम्प्लेट देखिएजस्तै A4 मा छापिन्छ।',
   },
   nav: { label: 'मुख्य', templates: 'टेम्प्लेट', how: 'कसरी काम गर्छ', faq: 'प्रश्नहरू', signIn: 'साइन इन', cta: 'रिजुमे बनाउनुहोस्', continue: 'रिजुमे जारी राख्नुहोस्', menu: 'मेनु', theme: 'गाढा थिम' },
@@ -135,7 +139,8 @@ export const ne: SiteCopy = {
     cta: 'रिजुमे बनाउनुहोस्',
     secondary: 'टेम्प्लेट हेर्नुहोस्',
     facts: ['निःशुल्क, खाता चाहिँदैन', 'English, नेपाली, हिन्दी', 'PDF र Word'],
-    visualLabel: 'NepAstra CV बाट बनेका दुई नमुना रिजुमे र छेउमा समीक्षाको एउटा सुझाव',
+    visualLabel: 'NepAstra CV बाट बनेका नमुना रिजुमे, पाँच टेम्प्लेटमा',
+    mixed: 'हरेक टेम्प्लेटको आफ्नै रङ',
   },
   finding: {
     label: 'समीक्षा',
@@ -152,9 +157,9 @@ export const ne: SiteCopy = {
     ],
   },
   templates: {
-    title: '१२ निःशुल्क टेम्प्लेट',
+    title: '{n} निःशुल्क टेम्प्लेट',
     lead: 'जागिर पोर्टलका लागि एक स्तम्भ, इमेल र छपाइका लागि दुई स्तम्भ।',
-    all: 'सबै १२ टेम्प्लेट हेर्नुहोस्',
+    all: 'सबै {n} टेम्प्लेट हेर्नुहोस्',
     use: '{name} प्रयोग गर्नुहोस्',
     oneColumn: 'एक स्तम्भ',
     columns: 'दुई स्तम्भ',
@@ -196,21 +201,21 @@ export const ne: SiteCopy = {
   },
   templatesPage: {
     title: 'रिजुमे टेम्प्लेट',
-    lead: 'बाह्र निःशुल्क A4 टेम्प्लेट। अहिले एउटा छान्नुहोस्, जुनसुकै बेला बदल्नुहोस्; तपाईंको लेखाइ उस्तै रहन्छ।',
-    groups: { traditional: 'परम्परागत', modern: 'आधुनिक', technical: 'प्राविधिक', early: 'सुरुवाती करियर', creative: 'सिर्जनात्मक' },
+    lead: '{n} निःशुल्क A4 टेम्प्लेट। अहिले एउटा छान्नुहोस्, जुनसुकै बेला बदल्नुहोस्; तपाईंको लेखाइ उस्तै रहन्छ।',
+    groups: { classic: 'क्लासिक', modern: 'आधुनिक', colorful: 'रङ्गीन', photo: 'फोटोसहित' },
     columnsNote: 'दुई स्तम्भका लेआउट छपाइ र इमेलमा राम्रा देखिन्छन्, तर केही जागिर पोर्टलले तिनलाई क्रम बिगारेर पढ्छन्। पोर्टलमा अपलोड गर्न एक स्तम्भको टेम्प्लेट सुरक्षित रोजाइ हो।',
   },
 };
 
-export const hi: SiteCopy = {
+const hi: SiteCopy = {
   lang: 'hi',
   tag: 'hi-IN',
   home: '/hi',
   meta: {
     title: 'मुफ़्त रिज़्यूमे और CV बिल्डर, PDF और Word में | NepAstra CV',
     description:
-      'बिना साइन-अप मुफ़्त में प्रोफ़ेशनल रिज़्यूमे या CV बनाएँ। 12 टेम्पलेट, साफ़ सुझाव, और ऐसा AI जो तथ्य नहीं गढ़ता। हिन्दी, अंग्रेज़ी और नेपाली में। PDF और Word में डाउनलोड।',
-    templatesTitle: 'रिज़्यूमे टेम्पलेट: 12 मुफ़्त A4 डिज़ाइन',
+      'बिना साइन-अप मुफ़्त में प्रोफ़ेशनल रिज़्यूमे या CV बनाएँ। {n} टेम्पलेट, साफ़ सुझाव, और ऐसा AI जो तथ्य नहीं गढ़ता। हिन्दी, अंग्रेज़ी और नेपाली में। PDF और Word में डाउनलोड।',
+    templatesTitle: 'रिज़्यूमे टेम्पलेट: {n} मुफ़्त A4 डिज़ाइन',
     templatesDescription: 'जॉब पोर्टल, ईमेल और प्रिंट के लिए मुफ़्त रिज़्यूमे और CV टेम्पलेट। हर टेम्पलेट A4 पर वैसा ही छपता है जैसा दिखता है।',
   },
   nav: { label: 'मुख्य', templates: 'टेम्पलेट', how: 'कैसे काम करता है', faq: 'सवाल-जवाब', signIn: 'साइन इन', cta: 'रिज़्यूमे बनाएँ', continue: 'रिज़्यूमे जारी रखें', menu: 'मेनू', theme: 'गहरी थीम' },
@@ -221,7 +226,8 @@ export const hi: SiteCopy = {
     cta: 'रिज़्यूमे बनाएँ',
     secondary: 'टेम्पलेट देखें',
     facts: ['मुफ़्त, साइन-अप ज़रूरी नहीं', 'English, नेपाली, हिन्दी', 'PDF और Word'],
-    visualLabel: 'NepAstra CV से बने दो नमूना रिज़्यूमे और बगल में रिव्यू का एक सुझाव',
+    visualLabel: 'NepAstra CV से बने नमूना रिज़्यूमे, पाँच टेम्पलेट में',
+    mixed: 'हर टेम्पलेट का अपना रंग',
   },
   finding: {
     label: 'रिव्यू',
@@ -238,9 +244,9 @@ export const hi: SiteCopy = {
     ],
   },
   templates: {
-    title: '12 मुफ़्त टेम्पलेट',
+    title: '{n} मुफ़्त टेम्पलेट',
     lead: 'जॉब पोर्टल के लिए एक कॉलम, ईमेल और प्रिंट के लिए दो कॉलम।',
-    all: 'सभी 12 टेम्पलेट देखें',
+    all: 'सभी {n} टेम्पलेट देखें',
     use: '{name} इस्तेमाल करें',
     oneColumn: 'एक कॉलम',
     columns: 'दो कॉलम',
@@ -282,10 +288,21 @@ export const hi: SiteCopy = {
   },
   templatesPage: {
     title: 'रिज़्यूमे टेम्पलेट',
-    lead: 'बारह मुफ़्त A4 टेम्पलेट। अभी एक चुनें, कभी भी बदलें; आपका लिखा वैसा ही रहता है।',
-    groups: { traditional: 'पारंपरिक', modern: 'आधुनिक', technical: 'तकनीकी', early: 'करियर की शुरुआत', creative: 'रचनात्मक' },
+    lead: '{n} मुफ़्त A4 टेम्पलेट। अभी एक चुनें, कभी भी बदलें; आपका लिखा वैसा ही रहता है।',
+    groups: { classic: 'क्लासिक', modern: 'आधुनिक', colorful: 'रंगीन', photo: 'फ़ोटो वाले' },
     columnsNote: 'दो कॉलम वाले लेआउट प्रिंट और ईमेल में अच्छे लगते हैं, पर कुछ जॉब पोर्टल उन्हें ग़लत क्रम में पढ़ते हैं। पोर्टल पर अपलोड के लिए एक कॉलम वाला टेम्पलेट ज़्यादा सुरक्षित है।',
   },
 };
 
-export const SITE_COPY: Record<LocaleId, SiteCopy> = { en, ne, hi };
+/** Fills {n} with the number of templates, in the language's own digits (१३ in Nepali). */
+function withCount(copy: SiteCopy): SiteCopy {
+  const n = new Intl.NumberFormat(copy.tag).format(TEMPLATES.length);
+  return JSON.parse(JSON.stringify(copy).replaceAll('{n}', n)) as SiteCopy;
+}
+
+const enCopy = withCount(en);
+const neCopy = withCount(ne);
+const hiCopy = withCount(hi);
+export { enCopy as en, neCopy as ne, hiCopy as hi };
+
+export const SITE_COPY: Record<LocaleId, SiteCopy> = { en: enCopy, ne: neCopy, hi: hiCopy };

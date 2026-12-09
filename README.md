@@ -35,7 +35,7 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 | Path | What it is |
 | --- | --- |
 | `/`, `/ne`, `/hi` | Home page in English, Nepali and Hindi. Server-rendered, with hreflang alternates, FAQ and WebApplication structured data. The product pictures are real resume pages rendered by the app (`components/site/Sheet.tsx`). |
-| `/templates`, `/ne/templates`, `/hi/templates` | Gallery of all twelve templates. Each card opens the builder with that template (`/builder?template=modern`). |
+| `/templates`, `/ne/templates`, `/hi/templates` | Gallery of all thirteen templates. Each card opens the builder with that template (`/builder?template=aurora`). Links to retired templates (`banner`, `timeline`) open their replacement. |
 | `/builder` | The resume builder (client-side app). `?template=<id>` preselects a template (with Undo) and `?lang=ne\|hi` sets the interface language on arrival. `noindex`: the home page is the page to rank. |
 | `/auth` | Sign in, create an account, reset password. `noindex`. |
 | `/privacy` | Plain-language privacy policy (also the URL for the Google OAuth consent screen). |
@@ -45,7 +45,7 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 - **Editor**: profile, experience, education, projects, skills, and a **More** section for certifications, languages and interests. A progress card shows which essentials are still missing and links to the next step. "I currently work here" fills the end date in the resume's language. Autosaves to the browser; signed-in users can sync copies to their account.
 - **Click to edit**: click any part of the live page (a job, the summary, skills) and the editor opens that section with the entry expanded.
 - **Quiet first run**: a blank resume shows one welcome message and no warning badges; Review starts counting once there's something to review.
-- **Twelve templates** grouped by use (traditional, modern, technical, early career, creative), chosen from a gallery opened beside the preview. Nine are one column; Split, Timeline and Sidebar place content side by side, which some job portals read out of order, and the gallery and Review say so. No template is claimed to guarantee a shortlist. Three typefaces, three sizes, any accent colour. Live A4 preview with page-break markers that match the printed output.
+- **Thirteen templates** in four groups: classic (Standard, Executive, Technical, Compact), modern (Modern, Graduate, Split), colourful (Aurora, Pastel, Bold) and with photo (Photo, Sidebar, Spotlight), chosen from a gallery opened beside the preview. Ten are one column; Split, Sidebar and Spotlight place content side by side, which some job portals read out of order, and the gallery and Review say so. No template is claimed to guarantee a shortlist. Each template arrives with its own colour and typeface; a colour or typeface you pick yourself is kept when you switch (`withTemplate` in `lib/resume/model.ts`). Ten preset colours plus any custom one, four typefaces (Source Serif, IBM Plex Sans, Figtree, EB Garamond), three sizes. Every colour in a template (tints, gradients, deep panels) is mixed from the one accent, so any colour works everywhere. Skill "pills" keep their commas in the text, so copied and extracted text still reads "a, b, c". Live A4 preview with page-break markers that match the printed output. Saved resumes on the retired Banner and Timeline templates open in Aurora and Modern.
 - **Languages**: the interface is in English, Nepali or Hindi. Each resume also has its own **resume language** (Design), which sets the printed headings, the page's `lang` attribute and the language AI drafts are written in. Changing the interface language never changes the resume. Resume typefaces fall back to Noto Serif/Sans Devanagari, and the Word export sets a Devanagari font for complex script.
 - **Layout**: drag the divider between editor and preview (arrow keys work too), hide either pane, or switch to compact spacing from the Layout menu. All of it is remembered in the browser and can be reset.
 - **Export**: PDF through the browser's print engine (real, selectable text that job portals can extract), Word (.docx), plain text, and a JSON backup that can be re-imported.
@@ -72,7 +72,7 @@ Most resume tools hand you a made-up "ATS score" and an AI that happily invents 
 
 ![Design options in the dark theme](docs/screenshots/design-dark.png)
 
-![Sign in: Google or email, with a real resume page beside the form](docs/screenshots/sign-in.png)
+![Sign in: Google, phone or email, with real resume pages beside the form](docs/screenshots/sign-in.png)
 
 <p align="center">
   <img src="docs/screenshots/mobile-editor.png" alt="Editor on a phone" width="250" />
@@ -180,7 +180,7 @@ docker run -p 3000:80 -e GEMINI_API_KEY=your-key nepastra-cv-web   # http://loca
 | Area | Choice |
 | --- | --- |
 | Framework | Next.js 15 (App Router), React 19, TypeScript |
-| Styling | Plain CSS with design tokens (light + dark), separate print CSS for the resume |
+| Styling | Plain CSS with design tokens (light + dark), separate print CSS for the resume. Self-hosted type: Eczar for display headings (Latin and Devanagari drawn together), Geist for the interface |
 | Accounts and sync | Firebase Auth + Firestore |
 | AI | Google Gemini over REST, behind a server-side guard |
 | Export | Browser print engine (PDF), `docx` (Word) |

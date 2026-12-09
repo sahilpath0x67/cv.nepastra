@@ -1,4 +1,4 @@
-import { emptyDoc, sampleDoc } from '@/lib/resume/model';
+import { emptyDoc, SAMPLE_PHOTO, sampleDoc, templateInfo } from '@/lib/resume/model';
 import type { Design, ResumeDoc, TemplateId } from '@/lib/resume/types';
 
 /*
@@ -136,24 +136,29 @@ function engineer(): ResumeDoc {
 const PEOPLE = { engineer, accountant, graduate } as const;
 export type Persona = keyof typeof PEOPLE;
 
-/** Which example person and accent each template is shown with. */
-export const SHOWCASE: Record<TemplateId, { person: Persona; accent: string }> = {
-  standard: { person: 'engineer', accent: '#1d4ed8' },
-  modern: { person: 'accountant', accent: '#0f766e' },
-  technical: { person: 'graduate', accent: '#334155' },
-  executive: { person: 'accountant', accent: '#111827' },
-  graduate: { person: 'graduate', accent: '#1d4ed8' },
-  split: { person: 'engineer', accent: '#9f1239' },
-  compact: { person: 'engineer', accent: '#334155' },
-  banner: { person: 'accountant', accent: '#1d4ed8' },
-  bold: { person: 'graduate', accent: '#7c2d12' },
-  photo: { person: 'accountant', accent: '#0f766e' },
-  timeline: { person: 'engineer', accent: '#1d4ed8' },
-  sidebar: { person: 'graduate', accent: '#0f766e' },
+/** Which example person each template is shown with. Colour and typeface are the template's own. */
+const SHOWCASE: Record<TemplateId, Persona> = {
+  standard: 'engineer',
+  executive: 'accountant',
+  technical: 'graduate',
+  compact: 'engineer',
+  modern: 'accountant',
+  graduate: 'graduate',
+  split: 'engineer',
+  aurora: 'engineer',
+  pastel: 'graduate',
+  bold: 'accountant',
+  photo: 'accountant',
+  sidebar: 'graduate',
+  spotlight: 'engineer',
 };
 
 export function sampleFor(template: TemplateId, design: Partial<Design> = {}): ResumeDoc {
-  const { person, accent } = SHOWCASE[template];
-  const doc = PEOPLE[person]();
-  return { ...doc, design: { ...doc.design, template, accent, ...design } };
+  const doc = PEOPLE[SHOWCASE[template]]();
+  const info = templateInfo(template);
+  return {
+    ...doc,
+    profile: { ...doc.profile, photo: info.photo ? SAMPLE_PHOTO : '' },
+    design: { ...doc.design, template, accent: info.accent, font: info.font, ...design },
+  };
 }

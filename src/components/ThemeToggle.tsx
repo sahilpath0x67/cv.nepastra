@@ -6,7 +6,7 @@ import { Icon } from './ui/Icon';
 type Theme = 'light' | 'dark';
 const KEY = 'nepastra-theme';
 /** Browser UI colour (address bar, PWA title bar) per theme; matches the page background. */
-const BAR = { light: '#ffffff', dark: '#0e1117' } as const;
+const BAR = { light: '#ffffff', dark: '#0e0d16' } as const;
 
 /**
  * Runs before paint (see layout.tsx) so there is no flash of the wrong theme.

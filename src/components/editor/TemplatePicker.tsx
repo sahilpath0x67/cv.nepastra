@@ -1,8 +1,8 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { useT } from '@/lib/i18n/I18nProvider';
-import { isBlank, sampleDoc, TEMPLATE_GROUPS, TEMPLATES, type TemplateGroup, type TemplateInfo } from '@/lib/resume/model';
+import { isBlank, SAMPLE_PHOTO, sampleDoc, TEMPLATE_GROUPS, TEMPLATES, withTemplate, type TemplateGroup, type TemplateInfo } from '@/lib/resume/model';
 import type { ResumeDoc, TemplateId } from '@/lib/resume/types';
 import { Thumbnail } from '../preview/Preview';
 import { Icon } from '../ui/Icon';
@@ -24,6 +24,19 @@ export function TemplateTags({ info }: { info: TemplateInfo }) {
 }
 
 /**
+ * What a template would look like for this resume: the user's own text once
+ * there is some (the example otherwise, with a drawn portrait for photo
+ * templates), in the colour and typeface the switch would give it.
+ */
+export function previewFor(doc: ResumeDoc, id: TemplateId): ResumeDoc {
+  const design = withTemplate(doc.design, id);
+  if (!isBlank(doc)) return { ...doc, design };
+  const sample = sampleDoc();
+  const photo = TEMPLATES.find(x => x.id === id)?.photo ? SAMPLE_PHOTO : '';
+  return { ...sample, profile: { ...sample.profile, photo }, design };
+}
+
+/**
  * Template cards with live previews. Previews use the user's own text once
  * there is some, so templates are compared on real content.
  */
@@ -33,16 +46,18 @@ export function TemplateGallery({ doc, onPick, filter = 'all' }: {
   filter?: TemplateGroup | 'all';
 }) {
   const t = useT();
-  const base = isBlank(doc) ? { ...sampleDoc(), design: doc.design } : doc;
   const items = TEMPLATES.filter(x => filter === 'all' || x.group === filter);
   return (
     <div className="template-grid" role="list">
       {items.map(x => {
         const current = doc.design.template === x.id;
+        const preview = previewFor(doc, x.id);
         return (
           <div role="listitem" key={x.id}>
             <button type="button" className="template-card" aria-pressed={current} onClick={() => onPick(x.id)}>
-              <Thumbnail doc={{ ...base, design: { ...doc.design, template: x.id } }} />
+              <span className="template-stage" style={{ '--tc-accent': preview.design.accent } as CSSProperties}>
+                <Thumbnail doc={preview} />
+              </span>
               <span className="template-name">
                 {t(`templates.${x.id}.label`)}
                 {current && <span className="template-current"><Icon name="check" size={12} strokeWidth={2.5} />{t('design.current')}</span>}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 import { FIRST_PAGE_FLOW, MM, NEXT_PAGE_FLOW, PAGE_H, PAGE_W, pageLayout, type PageLayout } from '@/lib/resume/pages';
 import { useT } from '@/lib/i18n/I18nProvider';
 import type { Section } from '@/lib/resume/review';
@@ -90,7 +90,8 @@ export function Preview({ doc, zoom, onLayout, example = false, onEdit }: {
           <div
             ref={paperRef}
             className="page-paper"
-            style={{ minHeight: PAGE_H }}
+            // The measurer (onLayout) reads the content's own height, so side-column templates don't count their stretch to the page foot as content.
+            style={{ minHeight: PAGE_H, ...(onLayout ? { '--cv-fill': '0px' } : {}) } as CSSProperties}
             data-editable={onEdit ? '' : undefined}
             onClick={onEdit ? onClick : undefined}
           >

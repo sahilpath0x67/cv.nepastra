@@ -1,5 +1,9 @@
-export type TemplateId = 'standard' | 'modern' | 'technical' | 'graduate' | 'executive' | 'compact' | 'banner' | 'photo' | 'timeline' | 'sidebar' | 'split' | 'bold';
-export type FontId = 'serif' | 'sans' | 'garamond';
+export type TemplateId =
+  | 'standard' | 'executive' | 'compact' | 'technical'
+  | 'modern' | 'graduate' | 'split'
+  | 'aurora' | 'pastel' | 'bold'
+  | 'photo' | 'sidebar' | 'spotlight';
+export type FontId = 'serif' | 'sans' | 'garamond' | 'figtree';
 export type SizeId = 'sm' | 'md' | 'lg';
 /** Language the resume is written in. Sets the printed section headings and the language AI drafts use. Separate from the app's interface language. */
 export type ResumeLang = 'en' | 'ne' | 'hi';

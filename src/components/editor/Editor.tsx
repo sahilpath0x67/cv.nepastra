@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { PolishScope } from '@/lib/ai/contract';
 import { useT } from '@/lib/i18n/I18nProvider';
 import { errorText } from '@/lib/i18n/text';
@@ -12,12 +12,20 @@ import { resumeWords } from '@/lib/resume/headings';
 import { ACCENTS, FONTS, RESUME_LANGS, SIZES, TEMPLATES, isBlank, lines, period, sampleDoc } from '@/lib/resume/model';
 import { resumeProgress, type Progress, type SectionProgress } from '@/lib/resume/progress';
 import type { Section } from '@/lib/resume/review';
-import type { EntryKind } from '@/lib/resume/types';
+import type { EntryKind, FontId } from '@/lib/resume/types';
 import type { Workspace } from '@/lib/resume/useWorkspace';
 import { Thumbnail } from '../preview/Preview';
 import { AreaField, TextField } from '../ui/Field';
-import { TemplateTags } from './TemplatePicker';
-import { Icon, type IconName } from '../ui/Icon';
+import { previewFor, TemplateTags } from './TemplatePicker';
+import { BRAND_STOPS, Icon, type IconName } from '../ui/Icon';
+
+/** Each typeface option is set in its own face, so the choice is visible before it's made. */
+const FONT_FACE: Record<FontId, string> = {
+  serif: 'var(--font-source-serif), Georgia, serif',
+  sans: 'var(--font-plex), Arial, sans-serif',
+  figtree: 'var(--font-figtree), Arial, sans-serif',
+  garamond: 'var(--font-garamond), Georgia, serif',
+};
 import { useToast } from '../ui/Overlay';
 import { reveal } from '../ui/reveal';
 
@@ -180,12 +188,18 @@ function SectionRail({ section, onSelect, sections, counts, templateLabel }: {
 
 function Ring({ done, total }: { done: number; total: number }) {
   const t = useT();
+  const gradient = `ring-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const r = 15;
   const c = 2 * Math.PI * r;
   return (
     <svg className="ring" width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradient} x1="0" y1="0" x2="38" y2="38" gradientUnits="userSpaceOnUse">
+          {BRAND_STOPS.map(([o, color]) => <stop key={o} offset={o} stopColor={color} />)}
+        </linearGradient>
+      </defs>
       <circle cx="19" cy="19" r={r} className="ring-track" />
-      <circle cx="19" cy="19" r={r} className="ring-fill" strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} transform="rotate(-90 19 19)" />
+      <circle cx="19" cy="19" r={r} className="ring-fill" stroke={`url(#${gradient})`} strokeDasharray={c} strokeDashoffset={c * (1 - done / total)} transform="rotate(-90 19 19)" />
       <text x="19" y="19" dominantBaseline="central" textAnchor="middle" className="ring-text">{t.num(done)}/{t.num(total)}</text>
     </svg>
   );
@@ -656,8 +670,7 @@ function MoreSection({ ws }: { ws: Workspace }) {
 function DesignSection({ ws, onTemplates }: { ws: Workspace; onTemplates: () => void }) {
   const t = useT();
   const d = ws.doc.design;
-  const base = isBlank(ws.doc) ? { ...sampleDoc(), design: d } : ws.doc;
-  const customAccent = !ACCENTS.includes(d.accent);
+  const customAccent = !ACCENTS.includes(d.accent.toLowerCase());
   const current = TEMPLATES.find(x => x.id === d.template);
   const lang = d.lang ?? 'en';
 
@@ -668,9 +681,9 @@ function DesignSection({ ws, onTemplates }: { ws: Workspace; onTemplates: () => 
       {current && (
         <div className="field">
           <span className="field-label">{t('design.template')}</span>
-          <div className="template-current-card">
+          <div className="template-current-card" style={{ '--tc-accent': d.accent } as CSSProperties}>
             <button type="button" className="template-current-thumb" onClick={onTemplates} aria-label={t('design.change')}>
-              <Thumbnail doc={base} />
+              <Thumbnail doc={previewFor(ws.doc, d.template)} />
             </button>
             <div className="template-current-text">
               <p className="template-name">{t(`templates.${current.id}.label`)}</p>
@@ -703,7 +716,7 @@ function DesignSection({ ws, onTemplates }: { ws: Workspace; onTemplates: () => 
         <span className="field-label">{t('design.accent')}</span>
         <div className="swatches">
           {ACCENTS.map(c => (
-            <button key={c} type="button" className="swatch" style={{ background: c }} aria-pressed={d.accent === c} aria-label={t('design.accentAria', { c })} onClick={() => ws.setDesign({ accent: c })} />
+            <button key={c} type="button" className="swatch" style={{ background: c }} aria-pressed={d.accent.toLowerCase() === c} aria-label={t('design.accentAria', { c })} onClick={() => ws.setDesign({ accent: c })} />
           ))}
           <label className="swatch swatch-custom" aria-pressed={customAccent} style={customAccent ? { background: d.accent } : undefined} title={t('design.custom')}>
             {!customAccent && <Icon name="plus" size={14} />}
@@ -716,7 +729,7 @@ function DesignSection({ ws, onTemplates }: { ws: Workspace; onTemplates: () => 
         <span className="field-label">{t('design.typeface')}</span>
         <div className="segmented" role="group" aria-label={t('design.typeface')}>
           {FONTS.map(f => (
-            <button key={f.id} type="button" aria-pressed={d.font === f.id} onClick={() => ws.setDesign({ font: f.id })}>{f.label}</button>
+            <button key={f.id} type="button" aria-pressed={d.font === f.id} onClick={() => ws.setDesign({ font: f.id })} style={{ fontFamily: FONT_FACE[f.id] }}>{f.label}</button>
           ))}
         </div>
       </div>
